@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+
+describe('Aapsarha Dev API', () => {
+  it('returns health status and 81 seeded products', async () => {
+    const app = createApp();
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.productCount).toBe(81);
+  });
+
+  it('filters products by category, search, inStock, and sorts by price', async () => {
+    const app = createApp();
+
+    const neckRes = await request(app).get('/api/products?category=Necklace&inStock=true');
+    expect(neckRes.status).toBe(200);
+    expect(neckRes.body.products.length).toBeGreaterThan(0);
+    expect(neckRes.body.products.every((p) => p.categories.includes('Necklace'))).toBe(true);
+    expect(neckRes.body.products.every((p) => p.stockStatus === 'instock')).toBe(true);
+
+    const searchRes = await request(app).get('/api/products?search=Victorian');
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.products.some((p) => p.slug === 'victorian-bloom-locket')).toBe(true);
+
+    const sortRes = await request(app).get('/api/products?sort=price_asc');
+    expect(sortRes.status).toBe(200);
+    const prices = sortRes.body.products.map((p) => p.price);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  });
+
+  it('returns product details by slug and 404 for unknown slug', async () => {
+    const app = createApp();
+    const res = await request(app).get('/api/products/victorian-bloom-locket');
+    expect(res.status).toBe(200);
+    expect(res.body.product.sku).toBe('N001');
+    expect(Array.isArray(res.body.related)).toBe(true);
+
+    const missing = await request(app).get('/api/products/non-existent-sku');
+    expect(missing.status).toBe(404);
+  });
+
+  it('computes ₹89 flat shipping below ₹649 and free shipping at ₹649+', async () => {
+    const app = createApp();
+
+    const belowRes = await request(app)
+      .post('/api/cart/summary')
+      .send({ items: [{ id: 6304, quantity: 1 }] }); // ₹499
+    expect(belowRes.status).toBe(200);
+    expect(belowRes.body.subtotal).toBe(499);
+    expect(belowRes.body.shipping).toBe(89);
+    expect(belowRes.body.freeShippingUnlocked).toBe(false);
+    expect(belowRes.body.amountToFreeShipping).toBe(150);
+    expect(belowRes.body.total).toBe(588);
+
+    const aboveRes = await request(app)
+      .post('/api/cart/summary')
+      .send({ items: [{ id: 6304, quantity: 2 }] }); // ₹998
+    expect(aboveRes.status).toBe(200);
+    expect(aboveRes.body.shipping).toBe(0);
+    expect(aboveRes.body.freeShippingUnlocked).toBe(true);
+    expect(aboveRes.body.amountToFreeShipping).toBe(0);
+    expect(aboveRes.body.total).toBe(998);
+  });
+
+  it('validates general and phone-restricted coupons', async () => {
+    const app = createApp();
+
+    const genRes = await request(app)
+      .post('/api/cart/summary')
+      .send({ items: [{ id: 6304, quantity: 1 }], couponCode: 'aapsarha10' });
+    expect(genRes.status).toBe(200);
+    expect(genRes.body.discount).toBe(50);
+
+    const blockedPhone = await request(app)
+      .post('/api/cart/summary')
+      .send({ items: [{ id: 6304, quantity: 1 }], couponCode: 'SPECIAL50', phone: '9999999999' });
+    expect(blockedPhone.status).toBe(200);
+    expect(blockedPhone.body.couponResult.valid).toBe(false);
+    expect(blockedPhone.body.discount).toBe(0);
+
+    const allowedPhone = await request(app)
+      .post('/api/cart/summary')
+      .send({ items: [{ id: 6304, quantity: 1 }], couponCode: 'SPECIAL50', phone: '+91 9373207697' });
+    expect(allowedPhone.status).toBe(200);
+    expect(allowedPhone.body.couponResult.valid).toBe(true);
+    expect(allowedPhone.body.discount).toBe(50);
+  });
+
+  it('validates and submits event invitations', async () => {
+    const app = createApp();
+    const bad = await request(app).post('/api/events/inquiries').send({ organizerName: 'Test' });
+    expect(bad.status).toBe(400);
+
+    const ok = await request(app).post('/api/events/inquiries').send({
+      organizerName: 'Riya Sharma',
+      phone: '9876543210',
+      venueCity: 'Magarpatta, Pune',
+      eventType: 'Corporate Flea'
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.body.inquiry.id).toMatch(/^INQ-/);
+  });
+
+  it('validates checkout fields, creates order, and retrieves it by orderId', async () => {
+    const app = createApp();
+    const badPincode = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi', phone: '9876543210', address: 'Baner', pincode: '411' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'razorpay'
+      });
+    expect(badPincode.status).toBe(400);
+
+    const ok = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1, color: 'Pink' }],
+        paymentMethod: 'phonepe'
+      });
+    expect(ok.status).toBe(201);
+    expect(ok.body.order.orderId).toMatch(/^AAP-/);
+    expect(ok.body.order.paymentMethod).toBe('phonepe');
+    expect(ok.body.order.total).toBe(588);
+
+    const lookup = await request(app).get(`/api/orders/${ok.body.order.orderId}`);
+    expect(lookup.status).toBe(200);
+    expect(lookup.body.order.customer.fullName).toBe('Aditi Kulkarni');
+  });
+});

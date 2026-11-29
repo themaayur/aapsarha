@@ -1,0 +1,68 @@
+[
+  {
+    "id": 6,
+    "code": "#06",
+    "venue": "Malpani Smartworks, Baner, Pune",
+    "title": "Corporate Flea Event",
+    "date": "24 September 2025",
+    "time": "10:00 AM Onwards",
+    "contact": "+91 9373207697",
+    "status": "completed",
+    "highlights": "Showcased everyday anti-tarnish necklaces & office-wear hoops for tech professionals."
+  },
+  {
+    "id": 5,
+    "code": "#05",
+    "venue": "Amar Tech Park, Balewadi, Pune",
+    "title": "Corporate Flea Event",
+    "date": "23 September 2025",
+    "time": "10:00 AM Onwards",
+    "contact": "+91 9373207697",
+    "status": "completed",
+    "highlights": "Exclusive corporate pop-up booth with live ear-stack styling."
+  },
+  {
+    "id": 4,
+    "code": "#04",
+    "venue": "The Office Club, Bavdhan, Pune",
+    "title": "Corporate Flea Event",
+    "date": "12 September 2025",
+    "time": "10:00 AM – 08:00 PM",
+    "contact": "+91 9373207697",
+    "status": "completed",
+    "highlights": "Full-day showcase of waterproof 18K PVD gold chains and lockets."
+  },
+  {
+    "id": 3,
+    "code": "#03",
+    "venue": "AP81, Mundhwa, Pune",
+    "title": "Corporate Flea Event",
+    "date": "10 September 2025",
+    "time": "10:00 AM – 06:00 PM",
+    "contact": "+91 9373207697",
+    "status": "completed",
+    "highlights": "Curated everyday luxury collection for corporate campus shoppers."
+  },
+  {
+    "id": 2,
+    "code": "#02",
+    "venue": "Unique K-Ville, Ravet, Pimpri Chinchwad",
+    "title": "K-Ville Bappa's Bazar",
+    "date": "05 September 2025",
+    "time": "03:00 PM – 10:00 PM",
+    "contact": "+91 9373207697",
+    "status": "completed",
+    "highlights": "Festive residential community exhibition with custom gift hampers."
+  },
+  {
+    "id": 1,
+    "code": "#01",
+    "venue": "Itrend Homes, Hinjawadi Phase II",
+    "title": "Ganpati Special Exhibition & Shopping Event",
+    "date": "03 September 2025",
+    "time": "03:00 PM – 10:00 PM",
+    "contact": "+91 9373207697",
+    "status": "completed",
+    "highlights": "Our debut festive pop-up bringing everyday anti-tarnish jewelry to Hinjawadi."
+  }
+]

@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ecru: #F8F6F0;
+  --color-ecru-dark: #F4F1EA;
+  --color-ink: #111111;
+  --color-muted: #6B6560;
+  --color-gold: #C5A87E;
+  --color-gold-dark: #A68758;
+  --color-stone: #E8E3D8;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-ecru);
+    color: var(--color-ink);
+  }
+}
+
+.font-serif-luxury {
+  font-family: var(--font-serif);
+}

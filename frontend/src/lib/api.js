@@ -1,0 +1,209 @@
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true';
+const BASE_URL = import.meta.env.BASE_URL || '/';
+
+export function assetUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+  const cleanBase = BASE_URL.endsWith('/') ? BASE_URL : `${BASE_URL}/`;
+  return `${cleanBase}${path.replace(/^\/+/, '')}`;
+}
+
+let cachedProducts = null;
+let cachedEvents = null;
+const staticOrders = new Map();
+
+async function loadStaticProducts() {
+  if (cachedProducts) return cachedProducts;
+  const res = await fetch(assetUrl('data/products.json'));
+  cachedProducts = await res.json();
+  return cachedProducts;
+}
+
+async function loadStaticEvents() {
+  if (cachedEvents) return cachedEvents;
+  const res = await fetch(assetUrl('data/events.json'));
+  cachedEvents = await res.json();
+  return cachedEvents;
+}
+
+function validateStaticCoupon(code, subtotal, phone = '') {
+  const normalized = String(code || '').trim().toUpperCase();
+  if (!normalized) return { valid: false, discount: 0, message: 'Enter a coupon code.' };
+  if (normalized === 'AAPSARHA10') {
+    const discount = Math.round(subtotal * 0.1);
+    return { valid: true, code: normalized, discount, message: `Applied AAPSARHA10: -₹${discount}` };
+  }
+  if (normalized === 'WELCOME50') {
+    if (subtotal < 400) {
+      return { valid: false, discount: 0, message: 'Minimum order of ₹400 required for WELCOME50.' };
+    }
+    return { valid: true, code: normalized, discount: 50, message: 'Applied WELCOME50: -₹50' };
+  }
+  if (normalized === 'SPECIAL50') {
+    const digits = String(phone).replace(/\D+/g, '').slice(-10);
+    if (!['9373207697', '9876543210'].includes(digits)) {
+      return { valid: false, discount: 0, message: 'Sorry, this coupon is only valid for eligible phone numbers.' };
+    }
+    return { valid: true, code: normalized, discount: 50, message: 'Applied SPECIAL50: -₹50' };
+  }
+  return { valid: false, discount: 0, message: `Coupon "${normalized}" is not valid.` };
+}
+
+async function request(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+async function withStaticFallback(apiCall, staticFallback) {
+  if (STATIC_MODE) {
+    return staticFallback();
+  }
+  try {
+    return await apiCall();
+  } catch (err) {
+    if (err instanceof TypeError || /fetch|network/i.test(err.message)) {
+      return staticFallback();
+    }
+    throw err;
+  }
+}
+
+export const api = {
+  getHealth: () => request('/health'),
+  getCategories: () =>
+    withStaticFallback(
+      () => request('/categories'),
+      async () => {
+        const products = await loadStaticProducts();
+        const counts = new Map();
+        products.forEach((p) => (p.categories || [p.category]).forEach((c) => counts.set(c, (counts.get(c) || 0) + 1)));
+        return {
+          categories: Array.from(counts.entries()).map(([name, count]) => ({
+            name,
+            slug: name.toLowerCase(),
+            count
+          }))
+        };
+      }
+    ),
+  getProducts: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') {
+        qs.set(k, String(v));
+      }
+    });
+    const query = qs.toString();
+    return withStaticFallback(
+      () => request(`/products${query ? `?${query}` : ''}`),
+      async () => {
+        let result = [...(await loadStaticProducts())];
+        const { category, search, inStock, featured, sort, limit } = params;
+        if (category && category.toLowerCase() !== 'all') {
+          const t = category.toLowerCase();
+          result = result.filter((p) => (p.categories || [p.category]).some((c) => c.toLowerCase() === t));
+        }
+        if (search && search.trim()) {
+          const q = search.trim().toLowerCase();
+          result = result.filter(
+            (p) =>
+              p.title.toLowerCase().includes(q) ||
+              p.sku.toLowerCase().includes(q) ||
+              p.description.toLowerCase().includes(q)
+          );
+        }
+        if (inStock === 'true') result = result.filter((p) => p.stockStatus === 'instock');
+        if (featured === 'true') result = result.filter((p) => p.featured);
+        if (sort === 'price_asc') result.sort((a, b) => a.price - b.price);
+        else if (sort === 'price_desc') result.sort((a, b) => b.price - a.price);
+        else if (sort === 'name_asc') result.sort((a, b) => a.title.localeCompare(b.title));
+        const total = result.length;
+        if (limit && Number(limit) > 0) result = result.slice(0, Number(limit));
+        return { total, products: result };
+      }
+    );
+  },
+  getProductBySlug: (slug) =>
+    withStaticFallback(
+      () => request(`/products/${encodeURIComponent(slug)}`),
+      async () => {
+        const products = await loadStaticProducts();
+        const product = products.find((p) => p.slug === slug || String(p.id) === slug);
+        if (!product) throw new Error('Product not found');
+        const related = products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 4);
+        return { product, related };
+      }
+    ),
+  getEvents: () =>
+    withStaticFallback(
+      () => request('/events'),
+      async () => ({ events: await loadStaticEvents() })
+    ),
+  submitEventInquiry: (payload) =>
+    withStaticFallback(
+      () => request('/events/inquiries', { method: 'POST', body: JSON.stringify(payload) }),
+      async () => ({
+        inquiry: { id: `INQ-${Date.now()}`, ...payload },
+        message: 'Event invitation received! Our Pune team will reach out shortly.'
+      })
+    ),
+  getCartSummary: (payload) =>
+    withStaticFallback(
+      () => request('/cart/summary', { method: 'POST', body: JSON.stringify(payload) }),
+      async () => {
+        const products = await loadStaticProducts();
+        const map = new Map(products.map((p) => [p.id, p]));
+        const subtotal = (payload.items || []).reduce((s, i) => s + (map.get(Number(i.id))?.price || 0) * i.quantity, 0);
+        const couponResult = payload.couponCode ? validateStaticCoupon(payload.couponCode, subtotal, payload.phone) : null;
+        const discount = couponResult?.valid ? couponResult.discount : 0;
+        const shipping = subtotal >= 649 ? 0 : 89;
+        return { subtotal, discount, shipping, total: Math.max(0, subtotal - discount) + shipping, couponResult };
+      }
+    ),
+  checkoutOrder: (payload) =>
+    withStaticFallback(
+      () => request('/orders/checkout', { method: 'POST', body: JSON.stringify(payload) }),
+      async () => {
+        const products = await loadStaticProducts();
+        const map = new Map(products.map((p) => [p.id, p]));
+        const resolvedItems = (payload.items || []).map((i) => {
+          const p = map.get(Number(i.id));
+          return { ...i, title: p?.title || 'Item', lineTotal: (p?.price || 0) * i.quantity };
+        });
+        const subtotal = resolvedItems.reduce((s, i) => s + i.lineTotal, 0);
+        const couponResult = payload.couponCode ? validateStaticCoupon(payload.couponCode, subtotal, payload.customer?.phone) : null;
+        const discount = couponResult?.valid ? couponResult.discount : 0;
+        const shipping = subtotal >= 649 ? 0 : 89;
+        const orderId = `AAP-${Math.floor(202600 + Math.random() * 900)}`;
+        const order = {
+          orderId,
+          status: 'confirmed_test_mode',
+          paymentMethod: payload.paymentMethod,
+          customer: payload.customer,
+          items: resolvedItems,
+          total: Math.max(0, subtotal - discount) + shipping
+        };
+        staticOrders.set(orderId, order);
+        return { order };
+      }
+    ),
+  getOrder: (orderId) =>
+    withStaticFallback(
+      () => request(`/orders/${encodeURIComponent(orderId)}`),
+      async () => {
+        const order = staticOrders.get(orderId);
+        if (!order) throw new Error('Order not found in this browser session.');
+        return { order };
+      }
+    )
+};

@@ -1,0 +1,292 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ShieldCheck, Droplets, Sparkles, PackageCheck } from 'lucide-react';
+import { api, assetUrl } from '../lib/api';
+import { useCartStore } from '../store/useCartStore';
+import FreeShippingBar from '../components/FreeShippingBar';
+import ProductCard, { CategoryVisual } from '../components/ProductCard';
+
+export default function ProductDetailPage() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
+
+  const [product, setProduct] = useState(null);
+  const [related, setRelated] = useState([]);
+  const [selectedColor, setSelectedColor] = useState('');
+  const [activeImage, setActiveImage] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    setQuantity(1);
+    api
+      .getProductBySlug(slug)
+      .then((data) => {
+        if (!active) return;
+        setProduct(data.product);
+        setRelated(data.related || []);
+        setSelectedColor(data.product.colors?.[0] || '18K Yellow Gold');
+        setActiveImage(data.product.image || data.product.gallery?.[0] || '');
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Product not found');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="h-96 bg-white rounded-2xl border border-[#E8E3D8] animate-pulse" />
+      </div>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-4">
+        <h1 className="font-serif-luxury text-3xl">Piece Not Found</h1>
+        <p className="text-sm text-[#6B6560]">{error || 'This item is no longer available.'}</p>
+        <Link
+          to="/shop"
+          className="inline-block px-6 py-3 bg-[#111111] text-[#F8F6F0] text-xs font-bold uppercase tracking-wider rounded"
+        >
+          Back to Catalog
+        </Link>
+      </div>
+    );
+  }
+
+  const inStock = product.stockStatus === 'instock';
+
+  const handleBuyNow = () => {
+    addItem(product, quantity, selectedColor);
+    useCartStore.getState().closeCart();
+    navigate('/checkout');
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+      <div className="text-xs text-[#6B6560] flex items-center gap-2">
+        <Link to="/" className="hover:underline">Home</Link>
+        <span>/</span>
+        <Link to={`/shop?category=${encodeURIComponent(product.category)}`} className="hover:underline">
+          {product.category}
+        </Link>
+        <span>/</span>
+        <span className="text-[#111111] font-medium">{product.title}</span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden">
+            <span className="absolute top-4 left-4 z-10 bg-white/90 px-3 py-1 rounded-full border border-[#E8E3D8] text-[11px] font-bold text-[#111111]">
+              <span className="text-[#C5A87E]">✦</span> 18K PVD Gold · {product.material}
+            </span>
+            {activeImage ? (
+              <img
+                src={assetUrl(activeImage)}
+                alt={product.title}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <>
+                <CategoryVisual category={product.category} className="w-32 h-32" />
+                <p className="mt-4 text-xs uppercase tracking-widest text-[#6B6560]">
+                  {product.title} · {selectedColor}
+                </p>
+              </>
+            )}
+          </div>
+
+          {((product.image ? [product.image] : []).concat(product.gallery || [])).length > 1 && (
+            <div className="grid grid-cols-4 gap-3">
+              {Array.from(
+                new Set((product.image ? [product.image] : []).concat(product.gallery || []))
+              ).map((imgUrl, idx) => (
+                <button
+                  key={imgUrl}
+                  type="button"
+                  onClick={() => setActiveImage(imgUrl)}
+                  className={`bg-white rounded-xl overflow-hidden aspect-square border-2 transition-all ${
+                    activeImage === imgUrl
+                      ? 'border-[#111111] opacity-100'
+                      : 'border-[#E8E3D8] opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={assetUrl(imgUrl)}
+                    alt={`${product.title} view ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <FreeShippingBar subtotal={product.price * quantity} />
+        </div>
+
+        <div className="lg:col-span-5 space-y-6">
+          <div className="space-y-2 border-b border-[#E8E3D8] pb-5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#C5A87E] font-bold uppercase tracking-wider">{product.category}</span>
+              <span className="text-[#6B6560]">SKU: {product.sku}</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#111111] tracking-tight">
+              {product.title}
+            </h1>
+            <div className="flex items-baseline gap-3 pt-2">
+              <span className="text-3xl font-bold text-[#111111]">₹{product.price}</span>
+              {product.regularPrice > product.price && (
+                <>
+                  <span className="text-base text-[#6B6560] line-through">₹{product.regularPrice}</span>
+                  <span className="text-xs font-bold text-[#A68758] px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E8E3D8]">
+                    Save ₹{product.regularPrice - product.price}
+                  </span>
+                </>
+              )}
+            </div>
+            <p className="text-[11px] text-[#6B6560]">
+              Inclusive of all taxes · {inStock ? `In Stock (${product.stockQuantity} left)` : 'Currently Out of Stock'}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
+              Finish / Color: <span className="font-normal text-[#6B6560]">{selectedColor}</span>
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {(product.colors || ['18K Yellow Gold']).map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => setSelectedColor(color)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                    selectedColor === color
+                      ? 'border-2 border-[#111111] bg-white text-[#111111]'
+                      : 'border border-[#E8E3D8] bg-white text-[#6B6560] hover:border-[#111111]'
+                  }`}
+                >
+                  {color}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-1">
+            <div className="flex gap-3">
+              <div className="flex items-center border border-[#111111] rounded bg-white px-2 text-sm font-semibold">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="px-2.5 py-2 text-[#6B6560] hover:text-black"
+                >
+                  −
+                </button>
+                <span className="px-3 text-[#111111]">{quantity}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  className="px-2.5 py-2 text-[#6B6560] hover:text-black"
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={!inStock}
+                onClick={() => addItem(product, quantity, selectedColor)}
+                className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] transition-colors py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {inStock ? 'Add to Bag ✦' : 'Out of Stock'}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={!inStock}
+              onClick={handleBuyNow}
+              className="w-full bg-[#C5A87E] hover:bg-[#B5986E] text-[#111111] transition-colors py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Buy It Now (Razorpay / PhonePe)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-[11px] text-[#6B6560]">
+            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
+              <ShieldCheck className="w-4 h-4 text-[#C5A87E] shrink-0" />
+              <span>Anti-Tarnish Guarantee</span>
+            </div>
+            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
+              <Droplets className="w-4 h-4 text-[#C5A87E] shrink-0" />
+              <span>Water & Sweat Proof</span>
+            </div>
+            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
+              <Sparkles className="w-4 h-4 text-[#C5A87E] shrink-0" />
+              <span>Hypoallergenic 316L</span>
+            </div>
+            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
+              <PackageCheck className="w-4 h-4 text-[#C5A87E] shrink-0" />
+              <span>Free Shipping on ₹649+</span>
+            </div>
+          </div>
+
+          <div className="border-t border-[#E8E3D8] pt-4 space-y-3 text-xs text-[#6B6560]">
+            <details open className="border-b border-[#E8E3D8] pb-3">
+              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                Product Description
+              </summary>
+              <p className="pt-2 leading-relaxed">{product.description}</p>
+            </details>
+            <details className="border-b border-[#E8E3D8] pb-3">
+              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                Material & Care
+              </summary>
+              <p className="pt-2 leading-relaxed">
+                Base metal: {product.material}. Finished with 18K PVD gold plating. Wipe gently with a soft dry cloth after swimming or perfume exposure.
+              </p>
+            </details>
+            <details className="border-b border-[#E8E3D8] pb-3">
+              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                Shipping & Returns
+              </summary>
+              <p className="pt-2 leading-relaxed">
+                ₹89 flat delivery across India (free on ₹649+). Dispatched from Pune within 1–3 business days. 48-hour damaged-on-arrival replacement with unboxing video.
+              </p>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      {related.length > 0 && (
+        <section className="border-t border-[#E8E3D8] pt-12 space-y-6">
+          <div>
+            <span className="text-[11px] font-bold text-[#C5A87E] uppercase tracking-widest">
+              Complete Your Stack
+            </span>
+            <h2 className="font-serif-luxury text-2xl text-[#111111]">Pair With These Pieces</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {related.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

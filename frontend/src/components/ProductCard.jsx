@@ -1,0 +1,85 @@
+import { Link } from 'react-router-dom';
+import { Sparkles, Gem, Flower2 } from 'lucide-react';
+import { useCartStore } from '../store/useCartStore';
+import { assetUrl } from '../lib/api';
+
+export function CategoryVisual({ category, className = 'w-14 h-14' }) {
+  if (category === 'Chain') {
+    return <Gem className={`${className} text-[#C5A87E]`} strokeWidth={1.25} />;
+  }
+  if (category === 'Earrings') {
+    return <Sparkles className={`${className} text-[#C5A87E]`} strokeWidth={1.25} />;
+  }
+  return <Flower2 className={`${className} text-[#C5A87E]`} strokeWidth={1.25} />;
+}
+
+export default function ProductCard({ product }) {
+  const addItem = useCartStore((s) => s.addItem);
+  const inStock = product.stockStatus === 'instock';
+
+  return (
+    <article className="bg-white rounded-xl border border-[#E8E3D8] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
+      <Link to={`/product/${product.slug}`} className="block">
+        <div className="relative bg-[#F4F1EA] aspect-square flex flex-col items-center justify-center overflow-hidden">
+          {product.image ? (
+            <img
+              src={assetUrl(product.image)}
+              alt={product.title}
+              loading="lazy"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+          ) : (
+            <>
+              <CategoryVisual
+                category={product.category}
+                className="w-16 h-16 group-hover:scale-110 transition-transform duration-300"
+              />
+              <span className="mt-3 text-[10px] uppercase tracking-widest text-[#6B6560] font-medium">
+                {product.material}
+              </span>
+            </>
+          )}
+          <span
+            className={`absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded ${
+              inStock
+                ? 'bg-[#111111] text-[#F8F6F0]'
+                : 'bg-white text-[#6B6560] border border-[#E8E3D8]'
+            }`}
+          >
+            {inStock ? 'In Stock' : 'Sold Out'}
+          </span>
+        </div>
+
+        <div className="p-4 space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-bold text-[#C5A87E] uppercase tracking-wider">
+            <span>{product.category}</span>
+            <span className="text-[#6B6560] font-normal">{product.sku}</span>
+          </div>
+          <h3 className="font-bold text-[15px] text-[#111111] line-clamp-1 tracking-tight group-hover:text-[#A68758] transition-colors">
+            {product.title}
+          </h3>
+          <p className="text-xs text-[#6B6560] line-clamp-2">{product.description}</p>
+        </div>
+      </Link>
+
+      <div className="p-4 pt-2 flex items-center justify-between border-t border-[#F8F6F0]">
+        <div>
+          <span className="text-base font-bold text-[#111111]">₹{product.price}</span>
+          {product.regularPrice > product.price && (
+            <span className="text-xs text-[#6B6560] line-through ml-1.5">
+              ₹{product.regularPrice}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={!inStock}
+          onClick={() => addItem(product, 1)}
+          className="px-3.5 py-1.5 rounded bg-[#111111] text-[#F8F6F0] text-xs font-semibold uppercase tracking-wider hover:bg-[#C5A87E] hover:text-[#111111] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {inStock ? '+ Add' : 'Restocking'}
+        </button>
+      </div>
+    </article>
+  );
+}

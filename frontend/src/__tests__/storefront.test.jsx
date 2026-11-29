@@ -1,0 +1,304 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { AppRoutes } from '../App';
+import { useCartStore, computeTotals, FREE_SHIPPING_THRESHOLD } from '../store/useCartStore';
+
+const MOCK_PRODUCTS = [
+  {
+    id: 6304,
+    slug: 'victorian-bloom-locket',
+    title: 'Victorian Bloom Locket',
+    sku: 'N001',
+    price: 499,
+    regularPrice: 599,
+    category: 'Necklace',
+    categories: ['Necklace'],
+    description: 'Anti-tarnish oval locket.',
+    material: 'Stainless Steel',
+    colors: ['Yellow', 'Pink', 'White'],
+    stockStatus: 'instock',
+    stockQuantity: 4,
+    featured: true
+  },
+  {
+    id: 6557,
+    slug: 'twisted-gold-hoops',
+    title: 'Twisted Gold Hoops',
+    sku: 'E012',
+    price: 200,
+    regularPrice: 300,
+    category: 'Earrings',
+    categories: ['Earrings'],
+    description: 'Chic textured twist hoops.',
+    material: 'Stainless Steel',
+    colors: ['18K Yellow Gold'],
+    stockStatus: 'instock',
+    stockQuantity: 10,
+    featured: true
+  }
+];
+
+const MOCK_EVENTS = [
+  {
+    id: 6,
+    code: '#06',
+    venue: 'Malpani Smartworks, Baner, Pune',
+    title: 'Corporate Flea Event',
+    date: '24 September 2025',
+    contact: '+91 9373207697',
+    highlights: 'Showcased everyday anti-tarnish necklaces.'
+  }
+];
+
+function mockFetchImplementation(url, options = {}) {
+  const path = String(url);
+
+  if (path.includes('/products/victorian-bloom-locket')) {
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ product: MOCK_PRODUCTS[0], related: [MOCK_PRODUCTS[1]] })
+    });
+  }
+  if (path.includes('/products')) {
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ total: MOCK_PRODUCTS.length, products: MOCK_PRODUCTS })
+    });
+  }
+  if (path.includes('/events/inquiries') && options.method === 'POST') {
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          inquiry: { id: 'INQ-1001' },
+          message: 'Event invitation received!'
+        })
+    });
+  }
+  if (path.includes('/events')) {
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ events: MOCK_EVENTS })
+    });
+  }
+  if (path.includes('/cart/summary')) {
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          couponResult: { valid: true, code: 'AAPSARHA10', discount: 50, message: 'Applied AAPSARHA10: -₹50' }
+        })
+    });
+  }
+  if (path.includes('/orders/checkout')) {
+    const body = JSON.parse(options.body || '{}');
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          order: {
+            orderId: 'AAP-202601',
+            status: 'confirmed_test_mode',
+            paymentMethod: body.paymentMethod,
+            customer: body.customer,
+            total: 499
+          }
+        })
+    });
+  }
+  return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+}
+
+describe('Aapsarha Storefront & Cart Logic', () => {
+  beforeEach(() => {
+    useCartStore.setState({ items: [], isOpen: false, couponCode: '', discount: 0 });
+    vi.stubGlobal('fetch', vi.fn(mockFetchImplementation));
+  });
+
+  it('calculates ₹89 flat shipping below ₹649 and free shipping at ₹649+', () => {
+    const under = computeTotals([{ id: 1, price: 499, quantity: 1 }]);
+    expect(under.subtotal).toBe(499);
+    expect(under.shipping).toBe(89);
+    expect(under.amountToFreeShipping).toBe(FREE_SHIPPING_THRESHOLD - 499);
+    expect(under.total).toBe(588);
+
+    const over = computeTotals([
+      { id: 1, price: 499, quantity: 1 },
+      { id: 2, price: 200, quantity: 1 }
+    ]);
+    expect(over.subtotal).toBe(699);
+    expect(over.shipping).toBe(0);
+    expect(over.freeShippingUnlocked).toBe(true);
+    expect(over.total).toBe(699);
+  });
+
+  it('renders HomePage with hero, featured products, and Pune events', async () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/Everyday Elegance/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Malpani Smartworks, Baner, Pune')).toBeInTheDocument();
+  });
+
+  it('allows adding from ProductDetailPage with color selection and opens CartDrawer', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Victorian Bloom Locket' })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Pink' }));
+    await user.click(screen.getByRole('button', { name: /Add to Bag/i }));
+
+    const drawer = screen.getByRole('dialog', { name: 'Shopping Bag' });
+    expect(drawer).toBeInTheDocument();
+    expect(screen.getByTestId('cart-badge')).toHaveTextContent('1');
+    expect(within(drawer).getByText(/Add ₹150 more for Free Express Delivery/i)).toBeInTheDocument();
+  });
+
+  it('completes CheckoutPage flow with coupon and PhonePe payment selection', async () => {
+    const user = userEvent.setup();
+    useCartStore.setState({
+      items: [
+        {
+          id: 6304,
+          slug: 'victorian-bloom-locket',
+          title: 'Victorian Bloom Locket',
+          sku: 'N001',
+          price: 499,
+          color: 'Yellow',
+          quantity: 1
+        }
+      ],
+      isOpen: false
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
+    await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
+    await user.type(screen.getByLabelText(/Street Address/i), 'Baner Road');
+    await user.type(screen.getByLabelText(/Pincode/i), '411045');
+
+    await user.type(screen.getByPlaceholderText(/Coupon/i), 'AAPSARHA10');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Applied AAPSARHA10/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByLabelText(/PhonePe PG/i));
+    await user.click(screen.getByRole('button', { name: /Pay ₹/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Order Confirmed/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('AAP-202601')).toBeInTheDocument();
+  });
+
+  it('submits an event invitation on EventsPage', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/events']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Malpani Smartworks, Baner, Pune')).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/Your Name/i), 'Riya Sharma');
+    await user.type(screen.getByLabelText(/Phone Number/i), '9876543210');
+    await user.type(screen.getByLabelText(/Venue \/ Area/i), 'Hinjawadi Phase 1, Pune');
+    await user.click(screen.getByRole('button', { name: /Send Event Invitation/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Event invitation received!/i)).toBeInTheDocument();
+    });
+  });
+
+  it('supports ShopPage category filtering, search, and empty state reset', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        const u = String(url);
+        if (u.includes('search=MissingItem')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ total: 0, products: [] }) });
+        }
+        return mockFetchImplementation(url);
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/shop']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByPlaceholderText(/Search pieces or SKU/i);
+    await user.type(searchInput, 'MissingItem');
+
+    await waitFor(() => {
+      expect(screen.getByText(/No matching jewelry pieces found/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Reset Filters/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+  });
+
+  it('updates CartDrawer quantity and removes items cleanly', async () => {
+    const user = userEvent.setup();
+    useCartStore.setState({
+      items: [
+        {
+          id: 6304,
+          slug: 'victorian-bloom-locket',
+          title: 'Victorian Bloom Locket',
+          sku: 'N001',
+          price: 499,
+          color: 'Yellow',
+          quantity: 1
+        }
+      ],
+      isOpen: true
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Shopping Bag' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Increase quantity of Victorian Bloom Locket/i }));
+    expect(screen.getByText(/You’ve unlocked Free Express Delivery!/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Remove Victorian Bloom Locket/i }));
+    expect(screen.getByText(/Your bag is currently empty/i)).toBeInTheDocument();
+  });
+});

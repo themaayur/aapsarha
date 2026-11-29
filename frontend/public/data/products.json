@@ -1,0 +1,2062 @@
+[
+  {
+    "id": 6304,
+    "slug": "victorian-bloom-locket",
+    "title": "Victorian Bloom Locket",
+    "sku": "N001",
+    "price": 499,
+    "regularPrice": 599,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Inspired by timeless Victorian artistry, this anti-tarnish oval locket features intricate filigree detailing and a pastel floral enamel motif crowned with a luminous pearl. A vintage-inspired keepsake designed to hold memories close while radiating heirloom charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "Yellow",
+      "Pink",
+      "White"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": true,
+    "image": "/products/2025/10/Victorian-Bloom-Locket-03-e1768585336272.png",
+    "gallery": [
+      "/products/2025/10/Victorian-Bloom-Locket-01.png",
+      "/products/2025/10/Victorian-Bloom-Locket-02.png"
+    ]
+  },
+  {
+    "id": 6316,
+    "slug": "daisy-dream-necklace",
+    "title": "Daisy Dream Necklace",
+    "sku": "N002",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A charming anti-tarnish pendant featuring a delicate daisy hand-painted over a soft blue background. Simple yet elegant — the perfect touch of color and freshness for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/10/Daisy-Dream-Pendant-01-e1768585007897.png",
+    "gallery": [
+      "/products/2025/10/Daisy-Dream-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6322,
+    "slug": "bloom-charm-necklace",
+    "title": "Bloom Charm Necklace",
+    "sku": "N003",
+    "price": 499,
+    "regularPrice": 599,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A graceful anti-tarnish pendant featuring a white flower with soft green leaves, set in a smooth round frame. Elegant, fresh, and perfect for adding a subtle floral touch to any outfit.",
+    "material": "316L Stainless Steel",
+    "colors": [
+      "White",
+      "Pink"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": true,
+    "image": "/products/2025/10/Bloom-Charm-Pendant-02-e1768575536893.png",
+    "gallery": [
+      "/products/2025/10/Bloom-Charm-Pendant-01.png"
+    ]
+  },
+  {
+    "id": 6332,
+    "slug": "bow-heart-necklace",
+    "title": "Bow Heart Necklace",
+    "sku": "N004",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A sweet anti-tarnish pendant featuring a dainty bow holding a tiny heart charm. Simple yet elegant the perfect everyday piece that adds a touch of love and femininity to any look.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": true,
+    "image": "/products/2025/11/Bow-Heart-Necklace-e1768581029590.png",
+    "gallery": [
+      "/products/2025/11/Bow-Heart-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6337,
+    "slug": "heartline-necklace",
+    "title": "Heartline Necklace",
+    "sku": "N005",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A sleek anti-tarnish pendant with a smooth open-heart design, seamlessly threaded through the chain. Modern, minimal, and full of meaning — a perfect everyday symbol of love and grace.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": true,
+    "image": "/products/2025/11/Heartline-Pendant-02-e1768582893414.png",
+    "gallery": [
+      "/products/2025/11/Heartline-Pendant-01.png"
+    ]
+  },
+  {
+    "id": 6342,
+    "slug": "radiant-heart-necklace",
+    "title": "Radiant Heart Necklace",
+    "sku": "N006",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A stunning anti-tarnish pendant with a floral center resting inside a glowing heart frame. The radiant texture reflects warmth and love, perfect for gifting or everyday elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 2,
+    "featured": true,
+    "image": "/products/2025/11/Radiant-Heart-Pendant-02-e1768583813986.png",
+    "gallery": [
+      "/products/2025/11/Radiant-Heart-Pendant-01.png"
+    ]
+  },
+  {
+    "id": 6347,
+    "slug": "halo-heart-necklace",
+    "title": "Halo Heart Necklace",
+    "sku": "N007",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A minimal anti-tarnish pendant featuring a smooth open-heart design with a soft golden shine. Elegant and timeless perfect for daily wear or as a sweet token of love.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/Halo-Heart-Pendant-01-e1768582778473.png",
+    "gallery": [
+      "/products/2025/11/Halo-Heart-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6352,
+    "slug": "luxe-heart-necklace",
+    "title": "Luxe Heart Necklace",
+    "sku": "N008",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A smooth, elegant heart that shines with quiet charm. Crafted in anti-tarnish metal, it’s designed to stay bright and beautiful for everyday wear. The soft curves give it a modern, timeless look perfect for layering or wearing solo.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Luxe-Heart-Pendant-01-e1768585177671.png",
+    "gallery": [
+      "/products/2025/11/Luxe-Heart-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6357,
+    "slug": "molten-heart-necklace",
+    "title": "Molten Heart Necklace",
+    "sku": "N009",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A bold twist on the classic heart. With its fluid, molten texture and anti-tarnish finish, this pendant adds a touch of artful edge to your everyday look. Modern, expressive, and effortlessly chic.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2025/11/Molten-Heart-Pendant-02-e1768583278684.png",
+    "gallery": [
+      "/products/2025/11/Molten-Heart-Pendant-01.png"
+    ]
+  },
+  {
+    "id": 6362,
+    "slug": "pearl-drop-necklace",
+    "title": "Pearl Drop Necklace",
+    "sku": "N010",
+    "price": 499,
+    "regularPrice": 599,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Simple, timeless, and graceful. The Pearl Drop Pendant pairs a white sphere charm with a sleek anti-tarnish gold finish. A minimal statement piece that elevates both everyday and festive looks.",
+    "material": "Stainless Steel",
+    "colors": [
+      "White",
+      "Light Green",
+      "Dark Green"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "image": "/products/2025/11/White-Pearl-Drop-Pendant-01-e1768583530473.png",
+    "gallery": [
+      "/products/2025/11/White-Pearl-Drop-Pendant-02.png",
+      "/products/2025/11/D-Green-Pearl-Drop-Pendant-02.png",
+      "/products/2025/11/L-Green-Pearl-Drop-Pendant-02.png",
+      "/products/2025/11/L-Green-Pearl-Drop-Pendant-01.png"
+    ]
+  },
+  {
+    "id": 6374,
+    "slug": "1111-necklace",
+    "title": "11:11 Necklace",
+    "sku": "N011",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Make a wish and wear your luck. The 11:11 Pendant is a symbol of synchronicity and manifestation crafted with an anti-tarnish gold finish for lasting shine. A minimal yet meaningful piece for everyday charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/1111-Pendant-01-e1768575359873.png",
+    "gallery": [
+      "/products/2025/11/1111-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6379,
+    "slug": "dream-shell-necklace",
+    "title": "Dream Shell Necklace",
+    "sku": "N012",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A soft and elegant necklace featuring a white shell pendant touched with gold. Its calm, ocean-inspired charm makes it a timeless piece simple, graceful, and effortlessly chic. Designed with an anti-tarnish finish to keep its glow lasting beautifully.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2025/11/Dream-Shell-01-e1768582166231.png",
+    "gallery": [
+      "/products/2025/11/Dream-Shell-02.png"
+    ]
+  },
+  {
+    "id": 6384,
+    "slug": "big-dream-shell-necklace",
+    "title": "Big Dream Shell Necklace",
+    "sku": "N013",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A soft and elegant necklace featuring a white shell pendant touched with gold. Its calm, ocean-inspired charm makes it a timeless piece simple, graceful, and effortlessly chic. Designed with an anti-tarnish finish to keep its glow lasting beautifully.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Big-Dream-Shell-02.png",
+    "gallery": [
+      "/products/2025/11/Big-Dream-Shell-01.png"
+    ]
+  },
+  {
+    "id": 6390,
+    "slug": "belle-bow-necklace",
+    "title": "Belle Bow Necklace",
+    "sku": "N014",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Sweet and graceful, the Belle Bow Necklace adds a soft golden shine to any look. Made with an anti-tarnish finish, it keeps its glow wear after wear. A lovely mix of charm and style perfect for your everyday elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 2,
+    "featured": false,
+    "image": "/products/2025/11/Belle-Bow-Necklace-02-e1768575475366.png",
+    "gallery": [
+      "/products/2025/11/Belle-Bow-Necklace-01.png"
+    ]
+  },
+  {
+    "id": 6395,
+    "slug": "rose-etch-necklace",
+    "title": "Rose Etch Necklace",
+    "sku": "N015",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A delicate necklace featuring a gold-framed pendant engraved with a blooming rose, perfect for everyday elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 2,
+    "featured": false,
+    "image": "/products/2025/11/Rose-Etch-01-e1768583936465.png",
+    "gallery": [
+      "/products/2025/11/Rose-Etch-02.png"
+    ]
+  },
+  {
+    "id": 6400,
+    "slug": "luna-drop-necklace",
+    "title": "Luna Drop Necklace",
+    "sku": "N016",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A luminous teardrop rests in molten gold, capturing the quiet beauty of moonlight on still water.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/Luna-Drop-Necklace-02-e1768583102278.png",
+    "gallery": [
+      "/products/2025/11/Luna-Drop-Necklace-01.png"
+    ]
+  },
+  {
+    "id": 6405,
+    "slug": "aurora-necklace",
+    "title": "Aurora Necklace",
+    "sku": "N017",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A glowing opal rests in rippled gold, like dawn light shimmering over gentle waves radiant, calm, and endlessly captivating.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/Aurora-Pendant-02-e1768575104340.png",
+    "gallery": [
+      "/products/2025/11/Aurora-Pendant-01.png"
+    ]
+  },
+  {
+    "id": 6410,
+    "slug": "golden-bloom-necklace",
+    "title": "Golden Bloom Necklace",
+    "sku": "N018",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A radiant bloom in gold, capturing the warmth and joy of sunlight in every petal bright, bold, and full of charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Golden-Bloon-02-e1768585090931.png",
+    "gallery": [
+      "/products/2025/11/Golden-Bloon-01.png"
+    ]
+  },
+  {
+    "id": 6415,
+    "slug": "noir-bar",
+    "title": "Noir Bar",
+    "sku": "N019",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A sleek gold pendant accented with bold black details perfect for adding a touch of modern edge to your style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Noir-Bar-01-e1768585279242.png",
+    "gallery": [
+      "/products/2025/11/Noir-Bar-02.png"
+    ]
+  },
+  {
+    "id": 6420,
+    "slug": "luna-beads-chain",
+    "title": "Luna Beads Chain",
+    "sku": "C001",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A delicate gold beaded chain timeless, graceful, and perfect for everyday layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/Luna-Beads-02.png",
+    "gallery": [
+      "/products/2025/11/Luna-Beads-01.png"
+    ]
+  },
+  {
+    "id": 6425,
+    "slug": "small-beaded-chain",
+    "title": "Small Beaded Chain",
+    "sku": "C002",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A sleek gold chain accented with petite beads perfect for layering or solo wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": -1,
+    "featured": true,
+    "image": "/products/2025/11/Small-Beaded-Chain-02.png",
+    "gallery": [
+      "/products/2025/11/Small-Beaded-Chain-01.png"
+    ]
+  },
+  {
+    "id": 6430,
+    "slug": "big-beaded-chain",
+    "title": "Big Beaded Chain",
+    "sku": "C003",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A sleek gold chain accented with big beads perfect for layering or solo wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Big-Beaded-Chain-02.png",
+    "gallery": [
+      "/products/2025/11/Big-Beaded-Chain-01.png"
+    ]
+  },
+  {
+    "id": 6435,
+    "slug": "sleek-link-chain",
+    "title": "Sleek Link Chain",
+    "sku": "C004",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A minimal anti-tarnish chain with fine interlinked design. Lightweight, durable, and perfect for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Sleek-Link-Chain-01.png",
+    "gallery": [
+      "/products/2025/11/Sleek-Link-Chain-02.png"
+    ]
+  },
+  {
+    "id": 6440,
+    "slug": "barrel-bead-chain",
+    "title": "Barrel Bead Chain",
+    "sku": "C005",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A dainty anti-tarnish chain featuring sleek barrel beads spaced evenly for a balanced, elegant look. Perfect for layering or solo wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Barrel-Bead-Chain-01.png",
+    "gallery": [
+      "/products/2025/11/Barrel-Bead-Chain-02.png"
+    ]
+  },
+  {
+    "id": 6445,
+    "slug": "snake-chain",
+    "title": "Snake Chain",
+    "sku": "C006",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A fluid, anti-tarnish snake chain that drapes beautifully on the neckline. Minimal yet striking perfect for everyday elegance or layered styling.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 4,
+    "featured": false,
+    "image": "/products/2025/11/Snake-Chain-02.png",
+    "gallery": [
+      "/products/2025/11/Snake-Chain-01.png"
+    ]
+  },
+  {
+    "id": 6450,
+    "slug": "cascade-necklace",
+    "title": "Cascade Necklace",
+    "sku": "N020",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A bold anti-tarnish necklace featuring a sleek snake chain and cascading geometric pendants. Its clean lines and structured design add a modern statement to any outfit.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Cascade-Necklace-01.png",
+    "gallery": [
+      "/products/2025/11/Cascade-Necklace-02.png"
+    ]
+  },
+  {
+    "id": 6456,
+    "slug": "leaf-medallion-necklace",
+    "title": "Leaf Medallion Necklace",
+    "sku": "N021",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A graceful anti-tarnish chain featuring embossed round medallions paired with delicate leaf accents. Blending nature-inspired charm with modern detailing, it’s perfect for everyday elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/Leaf-Medallion-Necklace-01.png",
+    "gallery": [
+      "/products/2025/11/Leaf-Medallion-Necklace-02.png"
+    ]
+  },
+  {
+    "id": 6461,
+    "slug": "geometric-pearl-drop-necklace",
+    "title": "Geometric Pearl Drop Necklace",
+    "sku": "N022",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A statement anti-tarnish chain showcasing a luminous square pearl centerpiece and cascading geometric drops. Its bold yet elegant design makes it the perfect accent for both festive and modern looks.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 1,
+    "featured": false,
+    "image": "/products/2025/11/Geometric-Pearl-Drop-01.png",
+    "gallery": [
+      "/products/2025/11/Geometric-Pearl-Drop-02.png"
+    ]
+  },
+  {
+    "id": 6466,
+    "slug": "coastal-charm-necklace",
+    "title": "Coastal Charm Necklace",
+    "sku": "N023",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Bring beachside elegance to your look with the Coastal Charm necklace featuring delicate sea-inspired charms and pearls on a chunky anti-tarnish chain.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Coastal-Charm-Necklace-01.png",
+    "gallery": [
+      "/products/2025/11/Coastal-Charm-Necklace-02.png"
+    ]
+  },
+  {
+    "id": 6471,
+    "slug": "ocean-whispers-necklace",
+    "title": "Ocean Whispers Necklace",
+    "sku": "N024",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Inspired by the calm beauty of the sea, Ocean Whispers features charming shell and starfish accents on a delicate anti-tarnish chain perfect for effortless coastal vibes.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2025/11/Ocean-Whispers-Necklace-01.png",
+    "gallery": [
+      "/products/2025/11/Ocean-Whispers-Necklace-02.png"
+    ]
+  },
+  {
+    "id": 6476,
+    "slug": "shore-charm-necklace",
+    "title": "Shore Charm Necklace",
+    "sku": "N025",
+    "price": 599,
+    "regularPrice": 599,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "The Shore Charm necklace captures seaside elegance with natural shell and starfish charms suspended from a sleek anti-tarnish link chain perfect for coastal-inspired style that lasts.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 2,
+    "featured": false,
+    "image": "/products/2025/11/Shore-Charm-NEcklace-01.png",
+    "gallery": [
+      "/products/2025/11/Shore-Charm-NEcklace-02.png"
+    ]
+  },
+  {
+    "id": 6484,
+    "slug": "love-letter-necklace",
+    "title": "Love Letter Necklace",
+    "sku": "N026",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "The Love Letter pendant necklace opens to reveal a delicate “Love You” note inside. Thoughtfully designed and crafted on an anti-tarnish chain, it’s a timeless keepsake of affection and connection.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Love-Letter-02-e1768583048207.png",
+    "gallery": [
+      "/products/2025/11/Love-Letter-01.png"
+    ]
+  },
+  {
+    "id": 6490,
+    "slug": "coastal-glow-necklace",
+    "title": "Coastal Glow Necklace",
+    "sku": "N027",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A delicate charm of the shore — this anti-tarnish chain features subtle shell and crystal accents that capture the warmth of coastal sunlight. Lightweight, graceful, and perfect for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Coastal-Glow-02.png",
+    "gallery": [
+      "/products/2025/11/Coastal-Glow-01.png"
+    ]
+  },
+  {
+    "id": 6499,
+    "slug": "fluid-knot-tops",
+    "title": "Fluid Knot Tops",
+    "sku": "E001",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "A sleek, sculpted knot design that adds effortless elegance to any look. These anti-tarnish earrings offer a smooth, fluid finish perfect for everyday wear or a refined statement touch.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 8,
+    "featured": false,
+    "image": "/products/2025/11/Fluid-Knot-Tops-02-e1768582418110.png",
+    "gallery": [
+      "/products/2025/11/Fluid-Knot-Tops-01.png"
+    ]
+  },
+  {
+    "id": 6507,
+    "slug": "sunflare-tops",
+    "title": "Sunflare Tops",
+    "sku": "E002",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Bold sun-inspired studs crafted as anti-tarnish earrings, featuring a radiant circular center with wavy rays. Lightweight, eye-catching, and perfect for a bright everyday statement.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 9,
+    "featured": false,
+    "image": "/products/2025/11/Sunflare-Tops-02-e1768584710270.png",
+    "gallery": [
+      "/products/2025/11/Sunflare-Tops-01.png"
+    ]
+  },
+  {
+    "id": 6512,
+    "slug": "pearl-bow-tops",
+    "title": "Pearl Bow Tops",
+    "sku": "E003",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Elegant bow-shaped anti-tarnish earrings featuring a soft pearl center. Cute, feminine, and perfect for adding a delicate charm to everyday looks.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2025/11/Pearl-Bow-Tops-01-e1768583478914.png",
+    "gallery": [
+      "/products/2025/11/Pearl-Bow-Tops-02.png"
+    ]
+  },
+  {
+    "id": 6517,
+    "slug": "duo-heart-tops",
+    "title": "Duo Heart Tops",
+    "sku": "E004",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Chic double-heart anti-tarnish earrings featuring a smooth, layered design. Stylish, feminine, and perfect for adding a cute statement to any outfit.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2025/11/Duo-Heart-02-e1768582252495.png",
+    "gallery": [
+      "/products/2025/11/Duo-Heart-01.png"
+    ]
+  },
+  {
+    "id": 6522,
+    "slug": "floral-glow-tops",
+    "title": "Floral Glow Tops",
+    "sku": "E005",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Delicately crafted flower-inspired studs with a rich golden finish. Lightweight, elegant, and designed with an anti-tarnish coating to keep them shining wear after wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2025/11/Floral-Glow-01-e1768582362815.png",
+    "gallery": [
+      "/products/2025/11/Floral-Glow-02.png"
+    ]
+  },
+  {
+    "id": 6527,
+    "slug": "golden-drops-tops",
+    "title": "Golden Drops Tops",
+    "sku": "E006",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Sleek, high-shine drop earrings crafted in a smooth golden finish. An anti-tarnish earring perfect for effortless elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2025/11/Golden-Drops-02-e1768582695474.png",
+    "gallery": [
+      "/products/2025/11/Golden-Drops-01.png"
+    ]
+  },
+  {
+    "id": 6532,
+    "slug": "golden-bow-tops",
+    "title": "Golden Bow Tops",
+    "sku": "E007",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Charming ribbon style gold tops that add a sweet, elegant touch to any look. An anti-tarnish earring perfect for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2025/11/Golden-Bow-02-e1768582563421.png",
+    "gallery": [
+      "/products/2025/11/Golden-Bow-01.png"
+    ]
+  },
+  {
+    "id": 6537,
+    "slug": "starfish-tops",
+    "title": "Starfish Tops",
+    "sku": "E008",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Bold starfish inspired gold studs with detailed texture. An anti-tarnish earring perfect for beachy, statement style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2025/11/Starfish-Tops-02-e1768584339446.png",
+    "gallery": [
+      "/products/2025/11/Starfish-Tops-01.png"
+    ]
+  },
+  {
+    "id": 6542,
+    "slug": "petal-bloom-tops",
+    "title": "Petal Bloom Tops",
+    "sku": "E009",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Shiny five petal gold studs with a clean, polished finish. An anti-tarnish earring ideal for everyday elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2025/11/Petal-Bloom-01-e1768583584202.png",
+    "gallery": [
+      "/products/2025/11/Petal-Bloom-02.png"
+    ]
+  },
+  {
+    "id": 6547,
+    "slug": "butterfly-bow-tops",
+    "title": "Butterfly Bow Tops",
+    "sku": "E010",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Tops"
+    ],
+    "description": "Cute gold butterfly inspired studs with a polished shine. An anti-tarnish earring perfect for everyday charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2025/11/Butterfly-Bow-Tops-02-e1768581254664.png",
+    "gallery": [
+      "/products/2025/11/Butterfly-Bow-Tops-01.png"
+    ]
+  },
+  {
+    "id": 6552,
+    "slug": "classic-gold-hoops",
+    "title": "Classic Gold Hoops",
+    "sku": "E011",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Smooth, polished gold hoops crafted for a clean, timeless look that suits any outfit. An anti-tarnish earring designed for everyday comfort, shine, and effortless style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "image": "/products/2025/11/Classic-Gold-Hoops-02-e1768581748763.png",
+    "gallery": [
+      "/products/2025/11/Classic-Gold-Hoops-01.png"
+    ]
+  },
+  {
+    "id": 6557,
+    "slug": "twisted-gold-hoops",
+    "title": "Twisted Gold Hoops",
+    "sku": "E012",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Elegant twisted design hoops with a rich golden shine that stand out effortlessly.An anti-tarnish earring made for everyday wear, comfort, and timeless style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": true,
+    "image": "/products/2025/11/Twisted-Gold-Hoops-02-e1768584909111.png",
+    "gallery": [
+      "/products/2025/11/Twisted-Gold-Hoops-01.png"
+    ]
+  },
+  {
+    "id": 6562,
+    "slug": "wave-gold-hoops",
+    "title": "Wave Gold Hoops",
+    "sku": "E013",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Unique wavy structured hoops with a bright golden shine for a bold, modern look.An anti-tarnish earring perfect for everyday style with a twist.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2025/11/Wave-Gold-Hoops-02.png",
+    "gallery": [
+      "/products/2025/11/Wave-Gold-Hoops-01.png"
+    ]
+  },
+  {
+    "id": 6567,
+    "slug": "bold-frame-hoops",
+    "title": "Bold Frame Hoops",
+    "sku": "P014",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Chunky, modern shaped gold hoops with a smooth, stylish finish.An anti-tarnish earring perfect for everyday bold elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2025/11/Bold-Frame-Hoops-02-e1768575599321.png",
+    "gallery": [
+      "/products/2025/11/Bold-Frame-Hoops-01.png"
+    ]
+  },
+  {
+    "id": 6572,
+    "slug": "prism-gold-hoops",
+    "title": "Prism Gold Hoops",
+    "sku": "E015",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Sharp, stylish hoops with a polished golden finish. An anti-tarnish earring that adds a modern edge to any look.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 8,
+    "featured": true,
+    "image": "/products/2025/11/Prism-Gold-Hoops-01-e1768583685586.png",
+    "gallery": [
+      "/products/2025/11/Prism-Gold-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6582,
+    "slug": "ripple-gold-hoops",
+    "title": "Ripple Gold Hoops",
+    "sku": "E016",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Textured, ripple-pattern hoops with a bright golden finish. An anti-tarnish earring made for bold everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "image": "/products/2025/11/Ripple-Gold-Hoops-01-e1768583880236.png",
+    "gallery": [
+      "/products/2025/11/Ripple-Gold-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6585,
+    "slug": "oval-glow-hoops",
+    "title": "Oval Glow Hoops",
+    "sku": "E017",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Sleek, golden oval hoops with a clean, polished finish. An anti-tarnish earring ideal for everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 8,
+    "featured": false,
+    "image": "/products/2025/11/Oval-Glow-Hoops-02-e1768583339173.png",
+    "gallery": [
+      "/products/2025/11/Oval-Glow-Hoops-01.png"
+    ]
+  },
+  {
+    "id": 6590,
+    "slug": "heart-ridge-hoops",
+    "title": "Heart Ridge Hoops",
+    "sku": "E018",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Heart-shaped hoops with a bold ridge texture and a polished gold shine. An anti-tarnish earring perfect for standout everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 9,
+    "featured": false,
+    "image": "/products/2025/11/Heart-Ridge-Hoops-01-e1768582823950.png",
+    "gallery": [
+      "/products/2025/11/Heart-Ridge-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6595,
+    "slug": "scale-gold-hoops",
+    "title": "Scale Gold Hoops",
+    "sku": "E019",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Shiny scale-textured hoops with a bold golden finish. An anti-tarnish earring perfect for standout everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 9,
+    "featured": false,
+    "image": "/products/2025/11/Scale-Gold-Hoops-01-e1768584105368.png",
+    "gallery": [
+      "/products/2025/11/Scale-Gold-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6603,
+    "slug": "clover-gold-hoops",
+    "title": "Clover Gold Hoops",
+    "sku": "E020",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Smooth clover-shaped hoops with a bright golden shine. An anti-tarnish earring perfect for chic everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 12,
+    "featured": false,
+    "image": "/products/2025/11/Clover-Gold-Hoops-01-e1768581838339.png",
+    "gallery": [
+      "/products/2025/11/Clover-Gold-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6608,
+    "slug": "geo-v-hoops",
+    "title": "Geo V Hoops",
+    "sku": "E021",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Stylish geometric V-shaped hoops with a smooth gold finish. An anti-tarnish earring ideal for bold, everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 12,
+    "featured": false,
+    "image": "/products/2025/11/Geo-V-Hoops-01-e1768582514422.png",
+    "gallery": [
+      "/products/2025/11/Geo-V-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6613,
+    "slug": "curve-v-hoops",
+    "title": "Curve V Hoops",
+    "sku": "E022",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Smooth curved V-shaped hoops with a bright golden shine. An anti-tarnish earring perfect for everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 9,
+    "featured": false,
+    "image": "/products/2025/11/Curve-V-Hoops-01-e1768582080710.png",
+    "gallery": [
+      "/products/2025/11/Curve-V-Hoops-02.png"
+    ]
+  },
+  {
+    "id": 6618,
+    "slug": "star-studded-hoops",
+    "title": "Star Studded Hoops",
+    "sku": "E023",
+    "price": 249,
+    "regularPrice": 249,
+    "category": "Earrings",
+    "categories": [
+      "Earrings",
+      "Hoops"
+    ],
+    "description": "Shiny hoops with embossed star detailing for a playful golden look. An anti-tarnish earring ideal for everyday style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 12,
+    "featured": false,
+    "image": "/products/2025/11/Star-Studded-Hoops-02-e1768584202738.png",
+    "gallery": [
+      "/products/2025/11/Star-Studded-Hoops-01.png"
+    ]
+  },
+  {
+    "id": 6719,
+    "slug": "star-charm-necklace",
+    "title": "Star Charm Necklace",
+    "sku": "N028",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone necklace adorned with tiny star charms and subtle colored accents.An anti-tarnish necklace perfect for everyday layering and effortless shine.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2026/01/Star-Charm-Necklace-2.png",
+    "gallery": [
+      "/products/2026/01/Star-Charm-Necklace.png"
+    ]
+  },
+  {
+    "id": 6724,
+    "slug": "prism-stone-necklace",
+    "title": "Prism Stone Necklace",
+    "sku": "N029",
+    "price": 499,
+    "regularPrice": 599,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Sleek gold-tone chain with a rectangular prism pendant, available in white and green stone.An anti-tarnish necklace designed for everyday elegance and easy layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2026/01/Prism-Stone-Necklace-G-2-e1768583743864.png",
+    "gallery": [
+      "/products/2026/01/Prism-Stone-Necklace.png",
+      "/products/2026/01/Prism-Stone-Necklace-G.png",
+      "/products/2026/01/Prism-Stone-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6733,
+    "slug": "emerald-prism-necklace",
+    "title": "Emerald Prism Necklace",
+    "sku": "N030",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Gold-tone chain featuring a short, wide emerald stone pendant with a clean, modern finish.An anti-tarnish necklace designed for subtle everyday elegance and easy layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2026/01/Emerald-Prism-Necklace-2-e1768582295716.png",
+    "gallery": [
+      "/products/2026/01/Emerald-Prism-Necklace.png"
+    ]
+  },
+  {
+    "id": 6738,
+    "slug": "pearl-bow-necklace",
+    "title": "Pearl Bow Necklace",
+    "sku": "N031",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Gold-tone chain adorned with a delicate bow charm and a single pearl drop.An anti-tarnish necklace designed for soft elegance and everyday charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2026/01/Pearl-Bow-Necklace-e1768583400383.png",
+    "gallery": [
+      "/products/2026/01/Pearl-Bow-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6743,
+    "slug": "clover-link-necklace",
+    "title": "Clover Link Necklace",
+    "sku": "N032",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain featuring a sleek clover-shaped centerpiece.An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2026/01/Clover-Link-Necklace-e1768581983741.png",
+    "gallery": [
+      "/products/2026/01/Clover-Link-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6748,
+    "slug": "gentle-heart-necklace",
+    "title": "Gentle Heart Necklace",
+    "sku": "N033",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain with a softly contoured heart charm at the center.An anti-tarnish necklace designed for subtle everyday elegance and easy layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 6,
+    "featured": false,
+    "image": "/products/2026/01/Gentle-Heart-Necklace-2-e1768582474972.png",
+    "gallery": [
+      "/products/2026/01/Gentle-Heart-Necklace.png"
+    ]
+  },
+  {
+    "id": 6753,
+    "slug": "mini-bow-necklace",
+    "title": "Mini Bow Necklace",
+    "sku": "N034",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a petite bow charm at the center.An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2026/01/Mini-Bow-Necklace-e1768583177224.png",
+    "gallery": [
+      "/products/2026/01/Mini-Bow-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6761,
+    "slug": "tiny-heart-necklace",
+    "title": "Tiny Heart Necklace",
+    "sku": "N035",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a petite heart charm with a soft polished shine. An anti-tarnish necklace perfect for minimal everyday wear and layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2026/01/Tiny-Heart-Necklace-e1768584846417.png",
+    "gallery": [
+      "/products/2026/01/Tiny-Heart-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6766,
+    "slug": "ivory-heart-necklace",
+    "title": "Ivory Heart Necklace",
+    "sku": "N036",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain with a heart-shaped pendant featuring a soft white center.An anti-tarnish necklace made for elegant everyday wear and layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 4,
+    "featured": false,
+    "image": "/products/2026/01/Ivory-Heart-Necklace-2-e1768582952369.png",
+    "gallery": [
+      "/products/2026/01/Ivory-Heart-Necklace.png"
+    ]
+  },
+  {
+    "id": 6771,
+    "slug": "mini-ivory-heart-necklace",
+    "title": "Mini Ivory Heart Necklace",
+    "sku": "N037",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain with a heart-shaped pendant featuring a soft white center.An anti-tarnish necklace made for elegant everyday wear and layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2026/01/virtual-photoshoot-2-e1768583229221.png",
+    "gallery": [
+      "/products/2026/01/Mini-Ivory-Heart-Necklace.png"
+    ]
+  },
+  {
+    "id": 6774,
+    "slug": "mini-luxe-heart-necklace",
+    "title": "Mini Luxe Heart Necklace",
+    "sku": "N038",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A smooth, elegant heart that shines with quiet charm. Crafted in anti-tarnish metal, it’s designed to stay bright and beautiful for everyday wear. The soft curves give it a modern, timeless look perfect for layering or wearing solo.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Luxe-Heart-Pendant-01-e1768585177671.png",
+    "gallery": [
+      "/products/2025/11/Luxe-Heart-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6775,
+    "slug": "classic-ivory-heart-necklace",
+    "title": "Classic Ivory Heart Necklace",
+    "sku": "N039",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain with a heart-shaped pendant featuring a soft white center.An anti-tarnish necklace made for elegant everyday wear and layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 4,
+    "featured": false,
+    "image": "/products/2026/01/Classic-Ivory-Heart-Necklace-e1768581792491.png",
+    "gallery": [
+      "/products/2026/01/Classic-Ivory-Heart-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6778,
+    "slug": "starfish-charm-necklace",
+    "title": "Starfish Charm Necklace",
+    "sku": "N040",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain featuring a textured starfish charm with a subtle shine.An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 4,
+    "featured": false,
+    "image": "/products/2026/01/Starfish-Charm-Necklace-e1768584282775.png",
+    "gallery": [
+      "/products/2026/01/Starfish-Charm-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6783,
+    "slug": "rose-sunray-necklace",
+    "title": "Rose Sunray Necklace",
+    "sku": "N041",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Gold-tone chain featuring a red-pink stone pendant framed with radiant sunray detailing.An anti-tarnish necklace designed to add a warm, elegant statement to everyday looks.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2026/01/Rose-Sunray-Necklace-e1768584010860.png",
+    "gallery": [
+      "/products/2026/01/Rose-Sunray-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6790,
+    "slug": "ivory-rose-pendant",
+    "title": "Ivory Rose Pendant",
+    "sku": "N042",
+    "price": 449,
+    "regularPrice": 449,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Gold-tone chain featuring an oval ivory pendant detailed with a delicate rose motif.An anti-tarnish necklace designed for timeless, everyday elegance.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 3,
+    "featured": false,
+    "image": "/products/2026/01/Ivory-Rose-Pendant-2-e1768583000925.png",
+    "gallery": [
+      "/products/2026/01/Ivory-Rose-Pendant.png"
+    ]
+  },
+  {
+    "id": 6795,
+    "slug": "bow-knot-necklace",
+    "title": "Bow Knot Necklace",
+    "sku": "N043",
+    "price": 449,
+    "regularPrice": 449,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Polished gold-tone chain featuring a sculpted bow-knot pendant with a glossy finish.An anti-tarnish necklace designed for elegant everyday wear and easy layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2026/01/Bow-Knot-Necklace-e1768581177871.png",
+    "gallery": [
+      "/products/2026/01/Bow-Knot-Necklace-2.png"
+    ]
+  },
+  {
+    "id": 6800,
+    "slug": "teardrop-loop-necklace",
+    "title": "Teardrop Loop Necklace",
+    "sku": "N044",
+    "price": 449,
+    "regularPrice": 449,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Minimal gold-tone chain featuring a sleek open teardrop loop pendant.An anti-tarnish necklace designed for modern everyday elegance and layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2026/01/Teardrop-Loop-Necklace-1-e1768584786181.png",
+    "gallery": [
+      "/products/2026/01/Teardrop-Loop-Necklace.png"
+    ]
+  },
+  {
+    "id": 6805,
+    "slug": "dual-tone-clover-necklace",
+    "title": "Dual Tone Clover Necklace",
+    "sku": "N045",
+    "price": 449,
+    "regularPrice": 449,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Gold-tone chain featuring a reversible clover pendant with black and ivory sides.An anti-tarnish necklace designed for versatile everyday wear and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "image": "/products/2026/01/Dual-Tone-Clover-Necklace-2-e1768582209421.png",
+    "gallery": [
+      "/products/2026/01/Dual-Tone-Clover-Necklace-1.png",
+      "/products/2026/01/Dual-Tone-Clover-Necklace.png"
+    ]
+  },
+  {
+    "id": 6811,
+    "slug": "classic-clover-necklace",
+    "title": "Classic Clover Necklace",
+    "sku": "N046",
+    "price": 399,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a timeless clover pendant with a soft ivory center and beaded border.An anti-tarnish necklace designed for everyday elegance and easy layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "image": "/products/2026/01/Classic-Clover-Necklace-Mix-e1768581689408.png",
+    "gallery": [
+      "/products/2026/01/Classic-Clover-Necklace.png",
+      "/products/2026/01/Classic-Clover-Necklace-Black.png",
+      "/products/2026/01/Classic-Clover-Necklace-Gold.png",
+      "/products/2026/01/Classic-Clover-Necklace-Brown.png"
+    ]
+  },
+  {
+    "id": 6825,
+    "slug": "petite-bow-necklace",
+    "title": "Petite Bow Necklace",
+    "sku": "N047",
+    "price": 299,
+    "regularPrice": 299,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a minimal petite bow charm at the center.An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 5,
+    "featured": false,
+    "image": "/products/2026/01/Petite-Bow-Necklace-1-e1768583632905.png",
+    "gallery": [
+      "/products/2026/01/Petite-Bow-Necklace.png"
+    ]
+  },
+  {
+    "id": 6828,
+    "slug": "crystal-heart-necklace",
+    "title": "Crystal Heart Necklace",
+    "sku": "N048",
+    "price": 299,
+    "regularPrice": 299,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a faceted crystal heart pendant with a soft, elegant sparkle.An anti-tarnish necklace designed for refined everyday wear and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2026/01/Crystal-Heart-Necklace-1-e1768582033434.png",
+    "gallery": [
+      "/products/2026/01/Crystal-Heart-Necklace.png"
+    ]
+  },
+  {
+    "id": 6831,
+    "slug": "dolphin-charm-necklace",
+    "title": "Dolphin Charm Necklace",
+    "sku": "N049",
+    "price": 299,
+    "regularPrice": 299,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a graceful dolphin charm with a polished finish. An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2026/01/Dolphin-Charm-Necklace-e1768582123914.png",
+    "gallery": [
+      "/products/2026/01/Dolphin-Charm-Necklace-1.png"
+    ]
+  },
+  {
+    "id": 6834,
+    "slug": "golden-puff-heart-necklace",
+    "title": "Golden Puff Heart Necklace",
+    "sku": "N050",
+    "price": 299,
+    "regularPrice": 299,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Polished gold-tone chain featuring a smooth, puffed heart pendant with a glossy finish.An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "image": "/products/2026/01/Golden-Puff-Heart-Necklace-e1768582737857.png",
+    "gallery": [
+      "/products/2026/01/Golden-Puff-Heart-Necklace-1.png"
+    ]
+  },
+  {
+    "id": 6837,
+    "slug": "butterfly-charm-necklace",
+    "title": "Butterfly Charm Necklace",
+    "sku": "N051",
+    "price": 299,
+    "regularPrice": 299,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Delicate gold-tone chain featuring a finely detailed butterfly charm with a polished finish.An anti-tarnish necklace designed for everyday elegance and effortless layering.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 11,
+    "featured": false,
+    "image": "/products/2026/01/Butterfly-Charm-Necklace-1-e1768581624869.png",
+    "gallery": [
+      "/products/2026/01/Butterfly-Charm-Necklace.png"
+    ]
+  },
+  {
+    "id": 7114,
+    "slug": "custom-hamper",
+    "title": "Custom Hamper",
+    "sku": "AAP-7114",
+    "price": 0,
+    "regularPrice": 0,
+    "category": "Jewelry",
+    "categories": [
+      "Jewelry"
+    ],
+    "description": "Crafted with 316L surgical stainless steel and 18K gold PVD anti-tarnish plating.",
+    "material": "316L Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "instock",
+    "stockQuantity": 10,
+    "featured": false,
+    "gallery": []
+  }
+]
