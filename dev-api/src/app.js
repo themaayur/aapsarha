@@ -104,6 +104,32 @@ export function createApp() {
     res.json({ events });
   });
 
+  app.get('/api/instagram', async (_req, res) => {
+    const token = process.env.INSTAGRAM_ACCESS_TOKEN;
+    const profileUrl = 'https://www.instagram.com/aapsarha/';
+    const reelsUrl = 'https://www.instagram.com/aapsarha/reels/';
+    if (!token) {
+      return res.json({ configured: false, profileUrl, reelsUrl, items: [] });
+    }
+    try {
+      const apiRes = await fetch(
+        `https://graph.instagram.com/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=6&access_token=${encodeURIComponent(token)}`
+      );
+      if (!apiRes.ok) {
+        return res.json({ configured: true, profileUrl, reelsUrl, items: [] });
+      }
+      const data = await apiRes.json();
+      return res.json({
+        configured: true,
+        profileUrl,
+        reelsUrl,
+        items: Array.isArray(data.data) ? data.data : []
+      });
+    } catch {
+      return res.json({ configured: true, profileUrl, reelsUrl, items: [] });
+    }
+  });
+
   app.post('/api/events/inquiries', (req, res) => {
     const { organizerName, contactEmail, phone, organization, venueCity, eventType, preferredDate, message } =
       req.body || {};

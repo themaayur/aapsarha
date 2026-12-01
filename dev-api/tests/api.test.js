@@ -130,4 +130,13 @@ describe('Aapsarha Dev API', () => {
     expect(lookup.status).toBe(200);
     expect(lookup.body.order.customer.fullName).toBe('Aditi Kulkarni');
   });
+
+  it('returns Instagram feed status cleanly when no token is configured', async () => {
+    const app = createApp();
+    const res = await request(app).get('/api/instagram');
+    expect(res.status).toBe(200);
+    expect(res.body.configured).toBe(false);
+    expect(res.body.profileUrl).toContain('instagram.com/aapsarha');
+    expect(Array.isArray(res.body.items)).toBe(true);
+  });
 });

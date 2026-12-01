@@ -1,19 +1,46 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Trash2, ShoppingBag } from 'lucide-react';
 import { useCartStore, computeTotals } from '../store/useCartStore';
+import { api, assetUrl } from '../lib/api';
 import FreeShippingBar from './FreeShippingBar';
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, updateQuantity, removeItem, discount } = useCartStore();
+  const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, discount } = useCartStore();
+  const [upsells, setUpsells] = useState([]);
+
+  const { subtotal, shipping, total, freeShippingUnlocked } = computeTotals(items, discount);
+
+  useEffect(() => {
+    if (!isOpen || freeShippingUnlocked || items.length === 0) return;
+    let active = true;
+    api
+      .getProducts({ inStock: 'true', sort: 'price_asc', limit: 6 })
+      .then((res) => {
+        if (!active) return;
+        const inBagIds = new Set(items.map((i) => i.id));
+        const suggestions = (res.products || [])
+          .filter((p) => !inBagIds.has(p.id) && p.price > 0)
+          .slice(0, 2);
+        setUpsells(suggestions);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, freeShippingUnlocked, items]);
+
   if (!isOpen) return null;
 
-  const { subtotal, shipping, total } = computeTotals(items, discount);
-
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
+    <div
+      onClick={closeCart}
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+    >
       <div
         role="dialog"
         aria-label="Shopping Bag"
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-[#F8F6F0] h-full flex flex-col justify-between shadow-2xl border-l border-[#E8E3D8]"
       >
         <div className="p-5 border-b border-[#E8E3D8] flex items-center justify-between bg-white">
@@ -25,7 +52,7 @@ export default function CartDrawer() {
             type="button"
             aria-label="Close Bag"
             onClick={closeCart}
-            className="p-1 text-[#6B6560] hover:text-[#111111]"
+            className="p-1.5 rounded-lg bg-[#EFECE4] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 text-[#111111] transition-all"
           >
             <X className="w-5 h-5" />
           </button>
@@ -40,7 +67,7 @@ export default function CartDrawer() {
               <Link
                 to="/shop"
                 onClick={closeCart}
-                className="inline-block px-6 py-2.5 bg-[#111111] text-[#F8F6F0] text-xs font-semibold uppercase tracking-wider rounded"
+                className="inline-block px-6 py-2.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 text-xs font-semibold uppercase tracking-wider rounded transition-all"
               >
                 Explore Collection
               </Link>
@@ -66,21 +93,21 @@ export default function CartDrawer() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex items-center border border-[#E8E3D8] rounded text-xs">
+                    <div className="flex items-center border border-[#D8D1C5] rounded-lg overflow-hidden text-xs bg-[#EFECE4]">
                       <button
                         type="button"
                         aria-label={`Decrease quantity of ${item.title}`}
                         onClick={() => updateQuantity(item.id, item.color, item.quantity - 1)}
-                        className="px-2 py-1 hover:bg-[#F8F6F0]"
+                        className="px-2.5 py-1.5 hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 font-bold transition-all"
                       >
                         −
                       </button>
-                      <span className="px-2 font-semibold">{item.quantity}</span>
+                      <span className="px-2.5 py-1.5 font-semibold bg-white">{item.quantity}</span>
                       <button
                         type="button"
                         aria-label={`Increase quantity of ${item.title}`}
                         onClick={() => updateQuantity(item.id, item.color, item.quantity + 1)}
-                        className="px-2 py-1 hover:bg-[#F8F6F0]"
+                        className="px-2.5 py-1.5 hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 font-bold transition-all"
                       >
                         +
                       </button>
@@ -89,13 +116,50 @@ export default function CartDrawer() {
                       type="button"
                       aria-label={`Remove ${item.title}`}
                       onClick={() => removeItem(item.id, item.color)}
-                      className="p-1 text-[#6B6560] hover:text-red-600"
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-[#6B6560] hover:text-red-600 active:scale-95 transition-all"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {!freeShippingUnlocked && items.length > 0 && upsells.length > 0 && (
+            <div className="pt-3 border-t border-[#E8E3D8] space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B6560]">
+                Pair to unlock free delivery
+              </p>
+              <div className="space-y-2">
+                {upsells.map((u) => (
+                  <div
+                    key={u.id}
+                    className="bg-white p-2.5 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {u.image && (
+                        <img
+                          src={assetUrl(u.image)}
+                          alt={u.title}
+                          className="w-10 h-10 rounded-lg object-cover bg-[#F4F1EA] shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#111111] truncate">{u.title}</p>
+                        <p className="text-[11px] text-[#6B6560]">₹{u.price}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addItem(u, 1)}
+                      className="px-3 py-1.5 rounded bg-[#EFECE4] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] font-bold text-[#111111] transition-all shrink-0"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -122,7 +186,7 @@ export default function CartDrawer() {
             <Link
               to="/checkout"
               onClick={closeCart}
-              className="block w-full text-center py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded text-xs font-bold uppercase tracking-widest transition-colors"
+              className="block w-full text-center py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.99] rounded text-xs font-bold uppercase tracking-widest transition-all"
             >
               Proceed to Checkout →
             </Link>

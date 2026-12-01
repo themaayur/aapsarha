@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
 import CartDrawer from './components/CartDrawer';
@@ -11,9 +12,18 @@ import EventsPage from './pages/EventsPage';
 import PolicyPage from './pages/PolicyPage';
 import TrackOrderPage from './pages/TrackOrderPage';
 
+function ScrollToTop() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname, search]);
+  return null;
+}
+
 export function AppRoutes() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#111111]">
+      <ScrollToTop />
       <AnnouncementBar />
       <Navbar />
       <CartDrawer />

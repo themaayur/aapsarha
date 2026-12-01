@@ -67,21 +67,21 @@ export default function ShopPage() {
           {category === 'All' ? 'All Everyday Jewelry' : `${category} Collection`}
         </h1>
         <p className="text-xs sm:text-sm text-[#6B6560]">
-          316L stainless steel & 18K PVD gold-plated pieces crafted for daily wear.
+          Anti-tarnish, waterproof stainless steel pieces designed for everyday wear.
         </p>
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => handleCategoryChange(cat)}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap active:scale-95 transition-all ${
                 category.toLowerCase() === cat.toLowerCase()
                   ? 'bg-[#111111] text-[#F8F6F0]'
-                  : 'bg-white border border-[#E8E3D8] text-[#6B6560] hover:text-[#111111]'
+                  : 'bg-[#EFECE4] text-[#111111] hover:bg-[#E2DDD2]'
               }`}
             >
               {cat}
@@ -132,9 +132,9 @@ export default function ShopPage() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-            <div key={n} className="h-80 rounded-xl bg-white border border-[#E8E3D8] animate-pulse" />
+            <div key={n} className="h-64 sm:h-80 rounded-xl bg-white border border-[#E8E3D8] animate-pulse" />
           ))}
         </div>
       ) : products.length === 0 ? (
@@ -147,13 +147,13 @@ export default function ShopPage() {
               setInStockOnly(false);
               handleCategoryChange('All');
             }}
-            className="px-5 py-2 bg-[#111111] text-[#F8F6F0] text-xs font-semibold uppercase tracking-wider rounded"
+            className="px-5 py-2 bg-[#111111] text-[#F8F6F0] active:scale-95 text-xs font-semibold uppercase tracking-wider rounded transition-all"
           >
             Reset Filters
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

@@ -149,6 +149,16 @@ export const api = {
       () => request('/events'),
       async () => ({ events: await loadStaticEvents() })
     ),
+  getInstagramFeed: () =>
+    withStaticFallback(
+      () => request('/instagram'),
+      async () => ({
+        configured: false,
+        profileUrl: 'https://www.instagram.com/aapsarha/',
+        reelsUrl: 'https://www.instagram.com/aapsarha/reels/',
+        items: []
+      })
+    ),
   submitEventInquiry: (payload) =>
     withStaticFallback(
       () => request('/events/inquiries', { method: 'POST', body: JSON.stringify(payload) }),

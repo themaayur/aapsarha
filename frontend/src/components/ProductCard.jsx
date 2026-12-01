@@ -25,22 +25,21 @@ export default function ProductCard({ product }) {
             <img
               src={assetUrl(product.image)}
               alt={product.title}
-              loading="lazy"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              className="w-full h-full object-cover block group-hover:scale-105 transition-transform duration-500"
             />
           ) : (
             <>
               <CategoryVisual
                 category={product.category}
-                className="w-16 h-16 group-hover:scale-110 transition-transform duration-300"
+                className="w-14 h-14 group-hover:scale-110 transition-transform duration-300"
               />
-              <span className="mt-3 text-[10px] uppercase tracking-widest text-[#6B6560] font-medium">
+              <span className="mt-2 text-[10px] uppercase tracking-widest text-[#6B6560] font-medium">
                 {product.material}
               </span>
             </>
           )}
           <span
-            className={`absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded ${
+            className={`absolute top-2.5 left-2.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
               inStock
                 ? 'bg-[#111111] text-[#F8F6F0]'
                 : 'bg-white text-[#6B6560] border border-[#E8E3D8]'
@@ -50,23 +49,25 @@ export default function ProductCard({ product }) {
           </span>
         </div>
 
-        <div className="p-4 space-y-1">
+        <div className="p-3 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[10px] font-bold text-[#C5A87E] uppercase tracking-wider">
             <span>{product.category}</span>
             <span className="text-[#6B6560] font-normal">{product.sku}</span>
           </div>
-          <h3 className="font-bold text-[15px] text-[#111111] line-clamp-1 tracking-tight group-hover:text-[#A68758] transition-colors">
+          <h3 className="font-bold text-xs sm:text-[15px] text-[#111111] line-clamp-1 tracking-tight group-hover:text-[#A68758] transition-colors">
             {product.title}
           </h3>
-          <p className="text-xs text-[#6B6560] line-clamp-2">{product.description}</p>
+          {product.description && (
+            <p className="hidden sm:line-clamp-2 text-xs text-[#6B6560]">{product.description}</p>
+          )}
         </div>
       </Link>
 
-      <div className="p-4 pt-2 flex items-center justify-between border-t border-[#F8F6F0]">
-        <div>
-          <span className="text-base font-bold text-[#111111]">₹{product.price}</span>
+      <div className="p-3 sm:p-4 pt-1 sm:pt-2 flex items-center justify-between border-t border-[#F8F6F0] gap-1.5">
+        <div className="min-w-0">
+          <span className="text-sm sm:text-base font-bold text-[#111111]">₹{product.price}</span>
           {product.regularPrice > product.price && (
-            <span className="text-xs text-[#6B6560] line-through ml-1.5">
+            <span className="text-[11px] sm:text-xs text-[#6B6560] line-through ml-1">
               ₹{product.regularPrice}
             </span>
           )}
@@ -75,7 +76,7 @@ export default function ProductCard({ product }) {
           type="button"
           disabled={!inStock}
           onClick={() => addItem(product, 1)}
-          className="px-3.5 py-1.5 rounded bg-[#111111] text-[#F8F6F0] text-xs font-semibold uppercase tracking-wider hover:bg-[#C5A87E] hover:text-[#111111] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-2.5 sm:px-3.5 py-1.5 rounded bg-[#EFECE4] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
         >
           {inStock ? '+ Add' : 'Restocking'}
         </button>

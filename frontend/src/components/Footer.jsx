@@ -12,7 +12,7 @@ export default function Footer() {
             className="h-8 w-auto object-contain"
           />
           <p className="text-[#AAA] leading-relaxed">
-            Everyday premium jewelry. Anti-tarnish, waterproof 316L stainless steel & 18K gold PVD pieces.
+            Everyday premium jewelry. Anti-tarnish, waterproof stainless steel pieces.
           </p>
           <p className="text-[#888] text-[11px]">Pune, Maharashtra · +91 9373207697</p>
         </div>

@@ -1,70 +1,17 @@
 [
   {
-    "id": 6304,
-    "slug": "victorian-bloom-locket",
-    "title": "Victorian Bloom Locket",
-    "sku": "N001",
-    "price": 499,
-    "regularPrice": 599,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "Inspired by timeless Victorian artistry, this anti-tarnish oval locket features intricate filigree detailing and a pastel floral enamel motif crowned with a luminous pearl. A vintage-inspired keepsake designed to hold memories close while radiating heirloom charm.",
-    "material": "Stainless Steel",
-    "colors": [
-      "Yellow",
-      "Pink",
-      "White"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": true,
-    "image": "/products/2025/10/Victorian-Bloom-Locket-03-e1768585336272.png",
-    "gallery": [
-      "/products/2025/10/Victorian-Bloom-Locket-01.png",
-      "/products/2025/10/Victorian-Bloom-Locket-02.png"
-    ]
-  },
-  {
-    "id": 6316,
-    "slug": "daisy-dream-necklace",
-    "title": "Daisy Dream Necklace",
-    "sku": "N002",
+    "id": 6322,
+    "slug": "bloom-charm-necklace",
+    "title": "Bloom Charm Necklace",
+    "sku": "N003",
     "price": 499,
     "regularPrice": 499,
     "category": "Necklace",
     "categories": [
       "Necklace"
     ],
-    "description": "A charming anti-tarnish pendant featuring a delicate daisy hand-painted over a soft blue background. Simple yet elegant — the perfect touch of color and freshness for everyday wear.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/10/Daisy-Dream-Pendant-01-e1768585007897.png",
-    "gallery": [
-      "/products/2025/10/Daisy-Dream-Pendant-02.png"
-    ]
-  },
-  {
-    "id": 6322,
-    "slug": "bloom-charm-necklace",
-    "title": "Bloom Charm Necklace",
-    "sku": "N003",
-    "price": 499,
-    "regularPrice": 599,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
     "description": "A graceful anti-tarnish pendant featuring a white flower with soft green leaves, set in a smooth round frame. Elegant, fresh, and perfect for adding a subtle floral touch to any outfit.",
-    "material": "316L Stainless Steel",
+    "material": "Stainless Steel",
     "colors": [
       "White",
       "Pink"
@@ -179,31 +126,6 @@
     ]
   },
   {
-    "id": 6352,
-    "slug": "luxe-heart-necklace",
-    "title": "Luxe Heart Necklace",
-    "sku": "N008",
-    "price": 499,
-    "regularPrice": 499,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A smooth, elegant heart that shines with quiet charm. Crafted in anti-tarnish metal, it’s designed to stay bright and beautiful for everyday wear. The soft curves give it a modern, timeless look perfect for layering or wearing solo.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Luxe-Heart-Pendant-01-e1768585177671.png",
-    "gallery": [
-      "/products/2025/11/Luxe-Heart-Pendant-02.png"
-    ]
-  },
-  {
     "id": 6357,
     "slug": "molten-heart-necklace",
     "title": "Molten Heart Necklace",
@@ -234,7 +156,7 @@
     "title": "Pearl Drop Necklace",
     "sku": "N010",
     "price": 499,
-    "regularPrice": 599,
+    "regularPrice": 499,
     "category": "Necklace",
     "categories": [
       "Necklace"
@@ -306,31 +228,6 @@
     "image": "/products/2025/11/Dream-Shell-01-e1768582166231.png",
     "gallery": [
       "/products/2025/11/Dream-Shell-02.png"
-    ]
-  },
-  {
-    "id": 6384,
-    "slug": "big-dream-shell-necklace",
-    "title": "Big Dream Shell Necklace",
-    "sku": "N013",
-    "price": 499,
-    "regularPrice": 499,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A soft and elegant necklace featuring a white shell pendant touched with gold. Its calm, ocean-inspired charm makes it a timeless piece simple, graceful, and effortlessly chic. Designed with an anti-tarnish finish to keep its glow lasting beautifully.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Big-Dream-Shell-02.png",
-    "gallery": [
-      "/products/2025/11/Big-Dream-Shell-01.png"
     ]
   },
   {
@@ -434,56 +331,6 @@
     ]
   },
   {
-    "id": 6410,
-    "slug": "golden-bloom-necklace",
-    "title": "Golden Bloom Necklace",
-    "sku": "N018",
-    "price": 499,
-    "regularPrice": 499,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A radiant bloom in gold, capturing the warmth and joy of sunlight in every petal bright, bold, and full of charm.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Golden-Bloon-02-e1768585090931.png",
-    "gallery": [
-      "/products/2025/11/Golden-Bloon-01.png"
-    ]
-  },
-  {
-    "id": 6415,
-    "slug": "noir-bar",
-    "title": "Noir Bar",
-    "sku": "N019",
-    "price": 499,
-    "regularPrice": 499,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A sleek gold pendant accented with bold black details perfect for adding a touch of modern edge to your style.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Noir-Bar-01-e1768585279242.png",
-    "gallery": [
-      "/products/2025/11/Noir-Bar-02.png"
-    ]
-  },
-  {
     "id": 6420,
     "slug": "luna-beads-chain",
     "title": "Luna Beads Chain",
@@ -509,106 +356,6 @@
     ]
   },
   {
-    "id": 6425,
-    "slug": "small-beaded-chain",
-    "title": "Small Beaded Chain",
-    "sku": "C002",
-    "price": 399,
-    "regularPrice": 399,
-    "category": "Chain",
-    "categories": [
-      "Chain"
-    ],
-    "description": "A sleek gold chain accented with petite beads perfect for layering or solo wear.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": -1,
-    "featured": true,
-    "image": "/products/2025/11/Small-Beaded-Chain-02.png",
-    "gallery": [
-      "/products/2025/11/Small-Beaded-Chain-01.png"
-    ]
-  },
-  {
-    "id": 6430,
-    "slug": "big-beaded-chain",
-    "title": "Big Beaded Chain",
-    "sku": "C003",
-    "price": 399,
-    "regularPrice": 399,
-    "category": "Chain",
-    "categories": [
-      "Chain"
-    ],
-    "description": "A sleek gold chain accented with big beads perfect for layering or solo wear.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Big-Beaded-Chain-02.png",
-    "gallery": [
-      "/products/2025/11/Big-Beaded-Chain-01.png"
-    ]
-  },
-  {
-    "id": 6435,
-    "slug": "sleek-link-chain",
-    "title": "Sleek Link Chain",
-    "sku": "C004",
-    "price": 399,
-    "regularPrice": 399,
-    "category": "Chain",
-    "categories": [
-      "Chain"
-    ],
-    "description": "A minimal anti-tarnish chain with fine interlinked design. Lightweight, durable, and perfect for everyday wear.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Sleek-Link-Chain-01.png",
-    "gallery": [
-      "/products/2025/11/Sleek-Link-Chain-02.png"
-    ]
-  },
-  {
-    "id": 6440,
-    "slug": "barrel-bead-chain",
-    "title": "Barrel Bead Chain",
-    "sku": "C005",
-    "price": 399,
-    "regularPrice": 399,
-    "category": "Chain",
-    "categories": [
-      "Chain"
-    ],
-    "description": "A dainty anti-tarnish chain featuring sleek barrel beads spaced evenly for a balanced, elegant look. Perfect for layering or solo wear.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Barrel-Bead-Chain-01.png",
-    "gallery": [
-      "/products/2025/11/Barrel-Bead-Chain-02.png"
-    ]
-  },
-  {
     "id": 6445,
     "slug": "snake-chain",
     "title": "Snake Chain",
@@ -631,31 +378,6 @@
     "image": "/products/2025/11/Snake-Chain-02.png",
     "gallery": [
       "/products/2025/11/Snake-Chain-01.png"
-    ]
-  },
-  {
-    "id": 6450,
-    "slug": "cascade-necklace",
-    "title": "Cascade Necklace",
-    "sku": "N020",
-    "price": 549,
-    "regularPrice": 549,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A bold anti-tarnish necklace featuring a sleek snake chain and cascading geometric pendants. Its clean lines and structured design add a modern statement to any outfit.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Cascade-Necklace-01.png",
-    "gallery": [
-      "/products/2025/11/Cascade-Necklace-02.png"
     ]
   },
   {
@@ -709,31 +431,6 @@
     ]
   },
   {
-    "id": 6466,
-    "slug": "coastal-charm-necklace",
-    "title": "Coastal Charm Necklace",
-    "sku": "N023",
-    "price": 549,
-    "regularPrice": 549,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "Bring beachside elegance to your look with the Coastal Charm necklace featuring delicate sea-inspired charms and pearls on a chunky anti-tarnish chain.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Coastal-Charm-Necklace-01.png",
-    "gallery": [
-      "/products/2025/11/Coastal-Charm-Necklace-02.png"
-    ]
-  },
-  {
     "id": 6471,
     "slug": "ocean-whispers-necklace",
     "title": "Ocean Whispers Necklace",
@@ -781,56 +478,6 @@
     "image": "/products/2025/11/Shore-Charm-NEcklace-01.png",
     "gallery": [
       "/products/2025/11/Shore-Charm-NEcklace-02.png"
-    ]
-  },
-  {
-    "id": 6484,
-    "slug": "love-letter-necklace",
-    "title": "Love Letter Necklace",
-    "sku": "N026",
-    "price": 499,
-    "regularPrice": 499,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "The Love Letter pendant necklace opens to reveal a delicate “Love You” note inside. Thoughtfully designed and crafted on an anti-tarnish chain, it’s a timeless keepsake of affection and connection.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Love-Letter-02-e1768583048207.png",
-    "gallery": [
-      "/products/2025/11/Love-Letter-01.png"
-    ]
-  },
-  {
-    "id": 6490,
-    "slug": "coastal-glow-necklace",
-    "title": "Coastal Glow Necklace",
-    "sku": "N027",
-    "price": 499,
-    "regularPrice": 499,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A delicate charm of the shore — this anti-tarnish chain features subtle shell and crystal accents that capture the warmth of coastal sunlight. Lightweight, graceful, and perfect for everyday wear.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Coastal-Glow-02.png",
-    "gallery": [
-      "/products/2025/11/Coastal-Glow-01.png"
     ]
   },
   {
@@ -1462,7 +1109,7 @@
     "title": "Prism Stone Necklace",
     "sku": "N029",
     "price": 499,
-    "regularPrice": 599,
+    "regularPrice": 499,
     "category": "Necklace",
     "categories": [
       "Necklace"
@@ -1684,31 +1331,6 @@
     ]
   },
   {
-    "id": 6774,
-    "slug": "mini-luxe-heart-necklace",
-    "title": "Mini Luxe Heart Necklace",
-    "sku": "N038",
-    "price": 399,
-    "regularPrice": 399,
-    "category": "Necklace",
-    "categories": [
-      "Necklace"
-    ],
-    "description": "A smooth, elegant heart that shines with quiet charm. Crafted in anti-tarnish metal, it’s designed to stay bright and beautiful for everyday wear. The soft curves give it a modern, timeless look perfect for layering or wearing solo.",
-    "material": "Stainless Steel",
-    "colors": [
-      "18K Yellow Gold"
-    ],
-    "size": "Free Size",
-    "stockStatus": "outofstock",
-    "stockQuantity": 0,
-    "featured": false,
-    "image": "/products/2025/11/Luxe-Heart-Pendant-01-e1768585177671.png",
-    "gallery": [
-      "/products/2025/11/Luxe-Heart-Pendant-02.png"
-    ]
-  },
-  {
     "id": 6775,
     "slug": "classic-ivory-heart-necklace",
     "title": "Classic Ivory Heart Necklace",
@@ -1890,7 +1512,7 @@
     "title": "Classic Clover Necklace",
     "sku": "N046",
     "price": 399,
-    "regularPrice": 499,
+    "regularPrice": 399,
     "category": "Necklace",
     "categories": [
       "Necklace"
@@ -2048,8 +1670,8 @@
     "categories": [
       "Jewelry"
     ],
-    "description": "Crafted with 316L surgical stainless steel and 18K gold PVD anti-tarnish plating.",
-    "material": "316L Stainless Steel",
+    "description": "",
+    "material": "Stainless Steel",
     "colors": [
       "18K Yellow Gold"
     ],
@@ -2058,5 +1680,383 @@
     "stockQuantity": 10,
     "featured": false,
     "gallery": []
+  },
+  {
+    "id": 6304,
+    "slug": "victorian-bloom-locket",
+    "title": "Victorian Bloom Locket",
+    "sku": "N001",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Inspired by timeless Victorian artistry, this anti-tarnish oval locket features intricate filigree detailing and a pastel floral enamel motif crowned with a luminous pearl. A vintage-inspired keepsake designed to hold memories close while radiating heirloom charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "Yellow",
+      "Pink",
+      "White"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": true,
+    "image": "/products/2025/10/Victorian-Bloom-Locket-03-e1768585336272.png",
+    "gallery": [
+      "/products/2025/10/Victorian-Bloom-Locket-01.png",
+      "/products/2025/10/Victorian-Bloom-Locket-02.png"
+    ]
+  },
+  {
+    "id": 6316,
+    "slug": "daisy-dream-necklace",
+    "title": "Daisy Dream Necklace",
+    "sku": "N002",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A charming anti-tarnish pendant featuring a delicate daisy hand-painted over a soft blue background. Simple yet elegant — the perfect touch of color and freshness for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/10/Daisy-Dream-Pendant-01-e1768585007897.png",
+    "gallery": [
+      "/products/2025/10/Daisy-Dream-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6352,
+    "slug": "luxe-heart-necklace",
+    "title": "Luxe Heart Necklace",
+    "sku": "N008",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A smooth, elegant heart that shines with quiet charm. Crafted in anti-tarnish metal, it’s designed to stay bright and beautiful for everyday wear. The soft curves give it a modern, timeless look perfect for layering or wearing solo.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Luxe-Heart-Pendant-01-e1768585177671.png",
+    "gallery": [
+      "/products/2025/11/Luxe-Heart-Pendant-02.png"
+    ]
+  },
+  {
+    "id": 6384,
+    "slug": "big-dream-shell-necklace",
+    "title": "Big Dream Shell Necklace",
+    "sku": "N013",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A soft and elegant necklace featuring a white shell pendant touched with gold. Its calm, ocean-inspired charm makes it a timeless piece simple, graceful, and effortlessly chic. Designed with an anti-tarnish finish to keep its glow lasting beautifully.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Big-Dream-Shell-02.png",
+    "gallery": [
+      "/products/2025/11/Big-Dream-Shell-01.png"
+    ]
+  },
+  {
+    "id": 6410,
+    "slug": "golden-bloom-necklace",
+    "title": "Golden Bloom Necklace",
+    "sku": "N018",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A radiant bloom in gold, capturing the warmth and joy of sunlight in every petal bright, bold, and full of charm.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Golden-Bloon-02-e1768585090931.png",
+    "gallery": [
+      "/products/2025/11/Golden-Bloon-01.png"
+    ]
+  },
+  {
+    "id": 6415,
+    "slug": "noir-bar",
+    "title": "Noir Bar",
+    "sku": "N019",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A sleek gold pendant accented with bold black details perfect for adding a touch of modern edge to your style.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Noir-Bar-01-e1768585279242.png",
+    "gallery": [
+      "/products/2025/11/Noir-Bar-02.png"
+    ]
+  },
+  {
+    "id": 6425,
+    "slug": "small-beaded-chain",
+    "title": "Small Beaded Chain",
+    "sku": "C002",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A sleek gold chain accented with petite beads perfect for layering or solo wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": -1,
+    "featured": true,
+    "image": "/products/2025/11/Small-Beaded-Chain-02.png",
+    "gallery": [
+      "/products/2025/11/Small-Beaded-Chain-01.png"
+    ]
+  },
+  {
+    "id": 6430,
+    "slug": "big-beaded-chain",
+    "title": "Big Beaded Chain",
+    "sku": "C003",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A sleek gold chain accented with big beads perfect for layering or solo wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Big-Beaded-Chain-02.png",
+    "gallery": [
+      "/products/2025/11/Big-Beaded-Chain-01.png"
+    ]
+  },
+  {
+    "id": 6435,
+    "slug": "sleek-link-chain",
+    "title": "Sleek Link Chain",
+    "sku": "C004",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A minimal anti-tarnish chain with fine interlinked design. Lightweight, durable, and perfect for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Sleek-Link-Chain-01.png",
+    "gallery": [
+      "/products/2025/11/Sleek-Link-Chain-02.png"
+    ]
+  },
+  {
+    "id": 6440,
+    "slug": "barrel-bead-chain",
+    "title": "Barrel Bead Chain",
+    "sku": "C005",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Chain",
+    "categories": [
+      "Chain"
+    ],
+    "description": "A dainty anti-tarnish chain featuring sleek barrel beads spaced evenly for a balanced, elegant look. Perfect for layering or solo wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Barrel-Bead-Chain-01.png",
+    "gallery": [
+      "/products/2025/11/Barrel-Bead-Chain-02.png"
+    ]
+  },
+  {
+    "id": 6450,
+    "slug": "cascade-necklace",
+    "title": "Cascade Necklace",
+    "sku": "N020",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A bold anti-tarnish necklace featuring a sleek snake chain and cascading geometric pendants. Its clean lines and structured design add a modern statement to any outfit.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Cascade-Necklace-01.png",
+    "gallery": [
+      "/products/2025/11/Cascade-Necklace-02.png"
+    ]
+  },
+  {
+    "id": 6466,
+    "slug": "coastal-charm-necklace",
+    "title": "Coastal Charm Necklace",
+    "sku": "N023",
+    "price": 549,
+    "regularPrice": 549,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "Bring beachside elegance to your look with the Coastal Charm necklace featuring delicate sea-inspired charms and pearls on a chunky anti-tarnish chain.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Coastal-Charm-Necklace-01.png",
+    "gallery": [
+      "/products/2025/11/Coastal-Charm-Necklace-02.png"
+    ]
+  },
+  {
+    "id": 6484,
+    "slug": "love-letter-necklace",
+    "title": "Love Letter Necklace",
+    "sku": "N026",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "The Love Letter pendant necklace opens to reveal a delicate “Love You” note inside. Thoughtfully designed and crafted on an anti-tarnish chain, it’s a timeless keepsake of affection and connection.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Love-Letter-02-e1768583048207.png",
+    "gallery": [
+      "/products/2025/11/Love-Letter-01.png"
+    ]
+  },
+  {
+    "id": 6490,
+    "slug": "coastal-glow-necklace",
+    "title": "Coastal Glow Necklace",
+    "sku": "N027",
+    "price": 499,
+    "regularPrice": 499,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A delicate charm of the shore — this anti-tarnish chain features subtle shell and crystal accents that capture the warmth of coastal sunlight. Lightweight, graceful, and perfect for everyday wear.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Coastal-Glow-02.png",
+    "gallery": [
+      "/products/2025/11/Coastal-Glow-01.png"
+    ]
+  },
+  {
+    "id": 6774,
+    "slug": "mini-luxe-heart-necklace",
+    "title": "Mini Luxe Heart Necklace",
+    "sku": "N038",
+    "price": 399,
+    "regularPrice": 399,
+    "category": "Necklace",
+    "categories": [
+      "Necklace"
+    ],
+    "description": "A smooth, elegant heart that shines with quiet charm. Crafted in anti-tarnish metal, it’s designed to stay bright and beautiful for everyday wear. The soft curves give it a modern, timeless look perfect for layering or wearing solo.",
+    "material": "Stainless Steel",
+    "colors": [
+      "18K Yellow Gold"
+    ],
+    "size": "Free Size",
+    "stockStatus": "outofstock",
+    "stockQuantity": 0,
+    "featured": false,
+    "image": "/products/2025/11/Luxe-Heart-Pendant-01-e1768585177671.png",
+    "gallery": [
+      "/products/2025/11/Luxe-Heart-Pendant-02.png"
+    ]
   }
 ]

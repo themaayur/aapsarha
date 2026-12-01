@@ -4,7 +4,7 @@ const POLICIES = {
     subtitle: 'Everyday Premium Jewelry',
     paragraphs: [
       'At Aapsarha, we believe luxury does not have to wait for special occasions. We create everyday premium jewelry pieces that are stylish, versatile, and crafted to feel just as special on a Monday meeting as they do at a Saturday celebration.',
-      'Crafted primarily in 316L surgical stainless steel with anti-tarnish 18K gold PVD plating, our necklaces, hoops, tops, and chains are waterproof, sweatproof, and skin-friendly.',
+      'Crafted in stainless steel with anti-tarnish, waterproof everyday wearability, our necklaces, hoops, tops, and chains are made for daily elegance.',
       'Headquartered in Pune, Maharashtra (Moshi Pradhikaran, Sector 4), we also bring our collections directly to customers through curated corporate flea markets and exhibitions.'
     ]
   },

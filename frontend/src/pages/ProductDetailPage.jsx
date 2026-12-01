@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ShieldCheck, Droplets, Sparkles, PackageCheck } from 'lucide-react';
 import { api, assetUrl } from '../lib/api';
 import { useCartStore } from '../store/useCartStore';
 import FreeShippingBar from '../components/FreeShippingBar';
@@ -30,7 +29,7 @@ export default function ProductDetailPage() {
         if (!active) return;
         setProduct(data.product);
         setRelated(data.related || []);
-        setSelectedColor(data.product.colors?.[0] || '18K Yellow Gold');
+        setSelectedColor(data.product.colors?.[0] || 'Default');
         setActiveImage(data.product.image || data.product.gallery?.[0] || '');
       })
       .catch((err) => {
@@ -75,8 +74,12 @@ export default function ProductDetailPage() {
     navigate('/checkout');
   };
 
+  const galleryImages = Array.from(
+    new Set((product.image ? [product.image] : []).concat(product.gallery || []))
+  );
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 lg:pb-12 space-y-12">
       <div className="text-xs text-[#6B6560] flex items-center gap-2">
         <Link to="/" className="hover:underline">Home</Link>
         <span>/</span>
@@ -84,15 +87,12 @@ export default function ProductDetailPage() {
           {product.category}
         </Link>
         <span>/</span>
-        <span className="text-[#111111] font-medium">{product.title}</span>
+        <span className="text-[#111111] font-medium truncate">{product.title}</span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
         <div className="lg:col-span-7 space-y-4">
           <div className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden">
-            <span className="absolute top-4 left-4 z-10 bg-white/90 px-3 py-1 rounded-full border border-[#E8E3D8] text-[11px] font-bold text-[#111111]">
-              <span className="text-[#C5A87E]">✦</span> 18K PVD Gold · {product.material}
-            </span>
             {activeImage ? (
               <img
                 src={assetUrl(activeImage)}
@@ -103,22 +103,20 @@ export default function ProductDetailPage() {
               <>
                 <CategoryVisual category={product.category} className="w-32 h-32" />
                 <p className="mt-4 text-xs uppercase tracking-widest text-[#6B6560]">
-                  {product.title} · {selectedColor}
+                  {product.title}
                 </p>
               </>
             )}
           </div>
 
-          {((product.image ? [product.image] : []).concat(product.gallery || [])).length > 1 && (
+          {galleryImages.length > 1 && (
             <div className="grid grid-cols-4 gap-3">
-              {Array.from(
-                new Set((product.image ? [product.image] : []).concat(product.gallery || []))
-              ).map((imgUrl, idx) => (
+              {galleryImages.map((imgUrl, idx) => (
                 <button
                   key={imgUrl}
                   type="button"
                   onClick={() => setActiveImage(imgUrl)}
-                  className={`bg-white rounded-xl overflow-hidden aspect-square border-2 transition-all ${
+                  className={`bg-white rounded-xl overflow-hidden aspect-square border-2 active:scale-95 transition-all ${
                     activeImage === imgUrl
                       ? 'border-[#111111] opacity-100'
                       : 'border-[#E8E3D8] opacity-70 hover:opacity-100'
@@ -162,45 +160,49 @@ export default function ProductDetailPage() {
             </p>
           </div>
 
-          <div className="space-y-2">
-            <span className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
-              Finish / Color: <span className="font-normal text-[#6B6560]">{selectedColor}</span>
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {(product.colors || ['18K Yellow Gold']).map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => setSelectedColor(color)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                    selectedColor === color
-                      ? 'border-2 border-[#111111] bg-white text-[#111111]'
-                      : 'border border-[#E8E3D8] bg-white text-[#6B6560] hover:border-[#111111]'
-                  }`}
-                >
-                  {color}
-                </button>
-              ))}
+          {product.colors && product.colors.length > 0 && (
+            <div className="space-y-2">
+              <span className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
+                Color: <span className="font-normal text-[#6B6560]">{selectedColor}</span>
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {product.colors.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setSelectedColor(color)}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold active:scale-95 transition-all ${
+                      selectedColor === color
+                        ? 'border-2 border-[#111111] bg-[#EFECE4] text-[#111111]'
+                        : 'border border-[#E8E3D8] bg-white text-[#6B6560] hover:bg-[#F8F6F0] hover:border-[#111111]'
+                    }`}
+                  >
+                    {color}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="space-y-3 pt-1">
             <div className="flex gap-3">
-              <div className="flex items-center border border-[#111111] rounded bg-white px-2 text-sm font-semibold">
+              <div className="flex items-center border border-[#111111] rounded-lg overflow-hidden bg-[#EFECE4] text-sm font-semibold">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="px-2.5 py-2 text-[#6B6560] hover:text-black"
+                  className="px-3.5 py-2.5 text-[#111111] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 transition-all"
                 >
                   −
                 </button>
-                <span className="px-3 text-[#111111]">{quantity}</span>
+                <span className="px-4 py-2.5 text-[#111111] bg-white min-w-[2.5rem] text-center">
+                  {quantity}
+                </span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
                   onClick={() => setQuantity((q) => q + 1)}
-                  className="px-2.5 py-2 text-[#6B6560] hover:text-black"
+                  className="px-3.5 py-2.5 text-[#111111] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 transition-all"
                 >
                   +
                 </button>
@@ -210,7 +212,7 @@ export default function ProductDetailPage() {
                 type="button"
                 disabled={!inStock}
                 onClick={() => addItem(product, quantity, selectedColor)}
-                className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] transition-colors py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {inStock ? 'Add to Bag ✦' : 'Out of Stock'}
               </button>
@@ -220,52 +222,31 @@ export default function ProductDetailPage() {
               type="button"
               disabled={!inStock}
               onClick={handleBuyNow}
-              className="w-full bg-[#C5A87E] hover:bg-[#B5986E] text-[#111111] transition-colors py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full bg-[#C5A87E] hover:bg-[#B5986E] active:scale-[0.99] text-[#111111] transition-all py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Buy It Now (Razorpay / PhonePe)
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-[11px] text-[#6B6560]">
-            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
-              <ShieldCheck className="w-4 h-4 text-[#C5A87E] shrink-0" />
-              <span>Anti-Tarnish Guarantee</span>
-            </div>
-            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
-              <Droplets className="w-4 h-4 text-[#C5A87E] shrink-0" />
-              <span>Water & Sweat Proof</span>
-            </div>
-            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
-              <Sparkles className="w-4 h-4 text-[#C5A87E] shrink-0" />
-              <span>Hypoallergenic 316L</span>
-            </div>
-            <div className="flex items-center gap-2 p-2.5 rounded bg-white border border-[#E8E3D8]">
-              <PackageCheck className="w-4 h-4 text-[#C5A87E] shrink-0" />
-              <span>Free Shipping on ₹649+</span>
-            </div>
-          </div>
+          <p className="text-xs text-[#6B6560] border-t border-[#E8E3D8] pt-4">
+            Anti-tarnish · Waterproof · {product.material} · Processed in 1–3 business days
+          </p>
 
           <div className="border-t border-[#E8E3D8] pt-4 space-y-3 text-xs text-[#6B6560]">
-            <details open className="border-b border-[#E8E3D8] pb-3">
-              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
-                Product Description
-              </summary>
-              <p className="pt-2 leading-relaxed">{product.description}</p>
-            </details>
-            <details className="border-b border-[#E8E3D8] pb-3">
-              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
-                Material & Care
-              </summary>
-              <p className="pt-2 leading-relaxed">
-                Base metal: {product.material}. Finished with 18K PVD gold plating. Wipe gently with a soft dry cloth after swimming or perfume exposure.
-              </p>
-            </details>
+            {product.description && (
+              <details open className="border-b border-[#E8E3D8] pb-3">
+                <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                  Product Description
+                </summary>
+                <p className="pt-2 leading-relaxed">{product.description}</p>
+              </details>
+            )}
             <details className="border-b border-[#E8E3D8] pb-3">
               <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
                 Shipping & Returns
               </summary>
               <p className="pt-2 leading-relaxed">
-                ₹89 flat delivery across India (free on ₹649+). Dispatched from Pune within 1–3 business days. 48-hour damaged-on-arrival replacement with unboxing video.
+                ₹89 flat delivery across India (free on ₹649+). Processed within 1–3 business days; estimated delivery 3–7 business days. 48-hour damaged-on-arrival replacement with unboxing video.
               </p>
             </details>
           </div>
@@ -280,13 +261,28 @@ export default function ProductDetailPage() {
             </span>
             <h2 className="font-serif-luxury text-2xl text-[#111111]">Pair With These Pieces</h2>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
             {related.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
         </section>
       )}
+
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#F8F6F0]/95 backdrop-blur-md border-t border-[#E8E3D8] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+        <div>
+          <p className="text-[11px] text-[#6B6560] truncate max-w-[140px]">{product.title}</p>
+          <p className="text-base font-bold text-[#111111]">₹{product.price * quantity}</p>
+        </div>
+        <button
+          type="button"
+          disabled={!inStock}
+          onClick={() => addItem(product, quantity, selectedColor)}
+          className="flex-1 max-w-[200px] bg-[#111111] text-[#F8F6F0] active:scale-95 py-3 px-4 rounded text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-40"
+        >
+          {inStock ? 'Add to Bag' : 'Out of Stock'}
+        </button>
+      </div>
     </div>
   );
 }

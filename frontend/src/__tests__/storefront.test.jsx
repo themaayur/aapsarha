@@ -115,6 +115,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
   beforeEach(() => {
     useCartStore.setState({ items: [], isOpen: false, couponCode: '', discount: 0 });
     vi.stubGlobal('fetch', vi.fn(mockFetchImplementation));
+    vi.stubGlobal('scrollTo', vi.fn());
   });
 
   it('calculates ₹89 flat shipping below ₹649 and free shipping at ₹649+', () => {
@@ -161,12 +162,16 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Pink' }));
-    await user.click(screen.getByRole('button', { name: /Add to Bag/i }));
+    await user.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    await user.click(screen.getAllByRole('button', { name: /Add to Bag/i })[0]);
 
     const drawer = screen.getByRole('dialog', { name: 'Shopping Bag' });
     expect(drawer).toBeInTheDocument();
-    expect(screen.getByTestId('cart-badge')).toHaveTextContent('1');
-    expect(within(drawer).getByText(/Add ₹150 more for Free Express Delivery/i)).toBeInTheDocument();
+    expect(screen.getByTestId('cart-badge')).toHaveTextContent('2');
+    expect(within(drawer).getByText(/You’ve unlocked Free Express Delivery!/i)).toBeInTheDocument();
+
+    await user.click(drawer.parentElement);
+    expect(screen.queryByRole('dialog', { name: 'Shopping Bag' })).not.toBeInTheDocument();
   });
 
   it('completes CheckoutPage flow with coupon and PhonePe payment selection', async () => {
@@ -300,5 +305,21 @@ describe('Aapsarha Storefront & Cart Logic', () => {
 
     await user.click(screen.getByRole('button', { name: /Remove Victorian Bloom Locket/i }));
     expect(screen.getByText(/Your bag is currently empty/i)).toBeInTheDocument();
+  });
+
+  it('opens mobile menu with backdrop and closes when clicking outside', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Toggle Menu' }));
+    const mobileNav = screen.getByRole('dialog', { name: 'Mobile Navigation' });
+    expect(mobileNav).toBeInTheDocument();
+
+    await user.click(mobileNav.parentElement);
+    expect(screen.queryByRole('dialog', { name: 'Mobile Navigation' })).not.toBeInTheDocument();
   });
 });

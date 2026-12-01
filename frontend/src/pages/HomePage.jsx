@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { api, assetUrl } from '../lib/api';
 import TrustStrip from '../components/TrustStrip';
 import ProductCard from '../components/ProductCard';
+import InstagramFeed from '../components/InstagramFeed';
+
+const QUICK_CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain'];
 
 export default function HomePage() {
   const [featured, setFeatured] = useState([]);
@@ -32,67 +35,63 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="border-b border-[#E8E3D8] bg-[#F4F1EA]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 space-y-5 text-center lg:text-left">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C5A87E]/15 border border-[#C5A87E]/30 text-xs font-semibold text-[#A68758] uppercase tracking-wider">
-              ✦ Everyday Anti-Tarnish Collection
-            </span>
+      <section className="border-b border-[#E8E3D8] bg-[#F4F1EA] min-h-[calc(100svh-6.5rem)] flex items-center py-6 sm:py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+          <div className="lg:col-span-6 space-y-4 text-center lg:text-left">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#A68758]">
+              Everyday Premium Jewelry
+            </p>
 
-            <h1 className="font-serif-luxury text-4xl sm:text-5xl lg:text-6xl text-[#111111] leading-[1.12] tracking-tight">
+            <h1 className="font-serif-luxury text-3xl sm:text-5xl lg:text-6xl text-[#111111] leading-[1.12] tracking-tight">
               Everyday Elegance,
               <br />
               <span className="italic font-normal">Eternal Shine.</span>
             </h1>
 
             <p className="text-sm sm:text-base text-[#6B6560] max-w-lg mx-auto lg:mx-0 leading-relaxed">
-              Crafted with 316L surgical stainless steel & 18K gold PVD plating. Designed for Monday meetings and weekend celebrations — sweatproof, waterproof, and tarnish-free.
+              Premium, anti-tarnish, waterproof pieces designed for effortless beauty and lasting wear.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
+            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
               <Link
                 to="/shop"
-                className="px-8 py-3.5 rounded bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] transition-colors text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
+                className="px-7 py-3 rounded bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
               >
                 Explore Collection
               </Link>
               <Link
                 to="/events"
-                className="px-7 py-3.5 rounded border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] transition-colors text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
+                className="px-7 py-3 rounded border border-[#111111] bg-white/70 hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[#111111] transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
               >
                 Pune Pop-Up Fleas
               </Link>
             </div>
-
-            <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-5 text-xs text-[#6B6560]">
-              <div className="flex items-center gap-1.5">
-                <Star className="w-4 h-4 text-[#C5A87E] fill-[#C5A87E]" />
-                <span className="font-bold text-[#111111]">4.9 / 5</span>
-                <span>Pune Flea Favorite</span>
-              </div>
-              <span className="text-[#D0C8B8]">|</span>
-              <span>✦ Non-Tarnish Everyday Wear</span>
-            </div>
           </div>
 
           <div className="lg:col-span-6">
-            <div className="relative rounded-2xl overflow-hidden border border-[#E8E3D8] shadow-xl bg-white aspect-[16/10]">
+            <div className="relative rounded-2xl overflow-hidden border border-[#E8E3D8] shadow-lg bg-white aspect-video">
               <img
                 src={assetUrl('brand/hero-banner.webp')}
                 alt="Aapsarha Everyday Premium Jewelry"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain bg-[#F4F1EA]"
               />
-              <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-md py-2.5 px-4 rounded-xl border border-[#E8E3D8] shadow-md flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-[#111111] text-[#F8F6F0] flex items-center justify-center text-xs">
-                  ✦
-                </span>
-                <div>
-                  <p className="text-[10px] uppercase tracking-widest text-[#A68758] font-bold">
-                    Best Seller
-                  </p>
-                  <p className="text-xs font-bold text-[#111111]">Victorian Bloom Locket · ₹499</p>
+              <Link
+                to="/product/victorian-bloom-locket"
+                className="absolute bottom-3 left-3 right-3 sm:right-auto bg-white/95 hover:bg-white active:scale-[0.99] backdrop-blur-md py-2 px-3.5 rounded-xl border border-[#E8E3D8] shadow-md flex items-center justify-between sm:justify-start gap-3 transition-all"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-full bg-[#111111] text-[#F8F6F0] flex items-center justify-center text-xs shrink-0">
+                    ✦
+                  </span>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-[#A68758] font-bold">
+                      Featured Piece
+                    </p>
+                    <p className="text-xs font-bold text-[#111111]">Victorian Bloom Locket · ₹499</p>
+                  </div>
                 </div>
-              </div>
+                <ArrowRight className="w-4 h-4 text-[#111111] shrink-0" />
+              </Link>
             </div>
           </div>
         </div>
@@ -100,33 +99,45 @@ export default function HomePage() {
 
       <TrustStrip />
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 border-b border-[#E8E3D8] pb-5 gap-4">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 border-b border-[#E8E3D8] pb-4 gap-4">
           <div>
             <span className="text-[11px] font-bold text-[#C5A87E] uppercase tracking-[0.2em]">
-              Handcrafted Everyday Luxury
+              Wear It. Love It. Repeat.
             </span>
-            <h2 className="font-serif-luxury text-3xl sm:text-4xl text-[#111111] mt-1">
-              Featured Best Sellers
+            <h2 className="font-serif-luxury text-2xl sm:text-4xl text-[#111111] mt-1">
+              Featured Collection
             </h2>
           </div>
           <Link
             to="/shop"
-            className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#111111] hover:text-[#C5A87E]"
+            className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#111111] hover:text-[#A68758]"
           >
             <span>View Full Catalog</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
+        <div className="flex gap-2 overflow-x-auto pb-4 mb-4">
+          {QUICK_CATEGORIES.map((cat) => (
+            <Link
+              key={cat}
+              to={cat === 'All' ? '/shop' : `/shop?category=${encodeURIComponent(cat)}`}
+              className="px-4 py-1.5 rounded-full bg-[#EFECE4] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-xs font-semibold text-[#111111] whitespace-nowrap transition-all"
+            >
+              {cat === 'All' ? 'All Pieces' : cat}
+            </Link>
+          ))}
+        </div>
+
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-80 rounded-xl bg-white border border-[#E8E3D8] animate-pulse" />
+              <div key={n} className="h-64 sm:h-80 rounded-xl bg-white border border-[#E8E3D8] animate-pulse" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {featured.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -134,13 +145,13 @@ export default function HomePage() {
         )}
       </section>
 
-      <section className="bg-[#F4F1EA] border-t border-b border-[#E8E3D8] py-16">
+      <section className="bg-[#F4F1EA] border-t border-b border-[#E8E3D8] py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mx-auto text-center space-y-2 mb-10">
             <span className="text-[11px] font-bold tracking-widest uppercase text-[#C5A87E]">
               Experience Aapsarha Offline
             </span>
-            <h2 className="font-serif-luxury text-3xl sm:text-4xl text-[#111111]">
+            <h2 className="font-serif-luxury text-2xl sm:text-4xl text-[#111111]">
               Pop-Up Flea Markets & Exhibitions
             </h2>
             <p className="text-sm text-[#6B6560]">
@@ -179,7 +190,7 @@ export default function HomePage() {
               </div>
               <Link
                 to="/events#invite"
-                className="block text-center w-full py-2.5 rounded bg-[#C5A87E] text-[#111111] font-bold text-xs uppercase tracking-wider hover:bg-[#D4AF37] transition-colors"
+                className="block text-center w-full py-2.5 rounded bg-[#C5A87E] text-[#111111] font-bold text-xs uppercase tracking-wider hover:bg-[#D4AF37] active:scale-95 transition-all"
               >
                 Invite Us Now →
               </Link>
@@ -187,6 +198,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <InstagramFeed />
     </div>
   );
 }
