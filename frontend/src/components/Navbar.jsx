@@ -58,13 +58,14 @@ export default function Navbar() {
 
           <Link
             to="/"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center justify-center justify-self-center active:scale-95 transition-transform"
             aria-label="Aapsarha Home"
           >
             <img
-              src={assetUrl('brand/logo-icon-star.png')}
+              src={assetUrl('brand/logo-text-black.png')}
               alt="Aapsarha"
-              className="h-9 w-9 sm:h-11 sm:w-11 rounded-full object-contain"
+              className="h-7 sm:h-9 w-auto object-contain"
             />
           </Link>
 
@@ -116,74 +117,74 @@ export default function Navbar() {
         )}
       </header>
 
-      {mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-start lg:hidden animate-fade-in"
+      <div
+        aria-hidden={!mobileOpen}
+        onClick={() => setMobileOpen(false)}
+        className={`fixed inset-0 z-50 flex justify-start lg:hidden transition-all duration-250 ease-out ${
+          mobileOpen
+            ? 'bg-black/50 backdrop-blur-xs opacity-100 pointer-events-auto visible'
+            : 'bg-black/0 opacity-0 pointer-events-none invisible'
+        }`}
+      >
+        <nav
+          role="dialog"
+          aria-label="Mobile Navigation"
+          onClick={(e) => e.stopPropagation()}
+          className={`w-72 max-w-[82vw] bg-[#F8F6F0] h-full p-5 flex flex-col justify-between shadow-2xl border-r border-[#E8E3D8] transition-transform duration-250 ease-out ${
+            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
         >
-          <nav
-            role="dialog"
-            aria-label="Mobile Navigation"
-            onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[82vw] bg-[#F8F6F0] h-full p-5 flex flex-col justify-between shadow-2xl border-r border-[#E8E3D8] animate-slide-left"
-          >
-            <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E8E3D8]">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={assetUrl('brand/logo-icon-star.png')}
-                    alt="Aapsarha"
-                    className="h-8 w-8 rounded-full object-contain"
-                  />
-                  <span className="font-bold text-xs uppercase tracking-widest text-[#111111]">
-                    Aapsarha
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close Menu"
-                  onClick={() => setMobileOpen(false)}
-                  className="p-1.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.to}
-                    to={link.to}
-                    onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors flex items-center justify-between"
-                  >
-                    <span>{link.label}</span>
-                    {link.dot && <span className="w-2 h-2 rounded-full bg-[#C5A87E]" />}
-                  </Link>
-                ))}
-                <Link
-                  to="/track-order"
-                  onClick={() => setMobileOpen(false)}
-                  className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
-                >
-                  Track Your Order
-                </Link>
-                <Link
-                  to="/about"
-                  onClick={() => setMobileOpen(false)}
-                  className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
-                >
-                  About Us
-                </Link>
-              </div>
+          <div className="space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E8E3D8]">
+              <img
+                src={assetUrl('brand/logo-text-black.png')}
+                alt="Aapsarha"
+                className="h-6 w-auto object-contain"
+              />
+              <button
+                type="button"
+                aria-label="Close Menu"
+                onClick={() => setMobileOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <p className="text-[11px] text-[#6B6560] border-t border-[#E8E3D8] pt-3">
-              Everyday Premium Jewelry · Pune
-            </p>
-          </nav>
-        </div>
-      )}
+            <div className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  onClick={() => setMobileOpen(false)}
+                  className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors flex items-center justify-between"
+                >
+                  <span>{link.label}</span>
+                  {link.dot && <span className="w-2 h-2 rounded-full bg-[#C5A87E]" />}
+                </Link>
+              ))}
+              <Link
+                to="/track-order"
+                onClick={() => setMobileOpen(false)}
+                className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
+              >
+                Track Your Order
+              </Link>
+              <Link
+                to="/about"
+                onClick={() => setMobileOpen(false)}
+                className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
+              >
+                About Us
+              </Link>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-[#6B6560] border-t border-[#E8E3D8] pt-3">
+            Everyday Premium Jewelry · Pune
+          </p>
+        </nav>
+      </div>
     </>
   );
 }

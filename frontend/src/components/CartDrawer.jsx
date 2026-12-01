@@ -30,18 +30,23 @@ export default function CartDrawer() {
     };
   }, [isOpen, freeShippingUnlocked, items]);
 
-  if (!isOpen) return null;
-
   return (
     <div
+      aria-hidden={!isOpen}
       onClick={closeCart}
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs animate-fade-in"
+      className={`fixed inset-0 z-50 flex justify-end transition-all duration-250 ease-out ${
+        isOpen
+          ? 'bg-black/45 backdrop-blur-xs opacity-100 pointer-events-auto visible'
+          : 'bg-black/0 opacity-0 pointer-events-none invisible'
+      }`}
     >
       <div
         role="dialog"
         aria-label="Shopping Bag"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#F8F6F0] h-full flex flex-col justify-between shadow-2xl border-l border-[#E8E3D8] animate-slide-right"
+        className={`w-full max-w-md bg-[#F8F6F0] h-full flex flex-col justify-between shadow-2xl border-l border-[#E8E3D8] transition-transform duration-250 ease-out ${
+          isOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
         <div className="p-5 border-b border-[#E8E3D8] flex items-center justify-between bg-white">
           <div className="flex items-center gap-2">
