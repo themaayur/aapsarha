@@ -81,7 +81,7 @@ export default function ShopPage() {
               className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap active:scale-95 transition-all ${
                 category.toLowerCase() === cat.toLowerCase()
                   ? 'bg-[#111111] text-[#F8F6F0]'
-                  : 'bg-[#EFECE4] text-[#111111] hover:bg-[#E2DDD2]'
+                  : 'border border-[#E8E3D8] bg-white text-[#111111] hover:bg-[#F4F1EA]'
               }`}
             >
               {cat}

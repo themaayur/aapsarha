@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Minus, Plus } from 'lucide-react';
 import { api, assetUrl } from '../lib/api';
 import { useCartStore } from '../store/useCartStore';
 import FreeShippingBar from '../components/FreeShippingBar';
@@ -186,25 +187,25 @@ export default function ProductDetailPage() {
 
           <div className="space-y-3 pt-1">
             <div className="flex gap-3">
-              <div className="flex items-center border border-[#111111] rounded-lg overflow-hidden bg-[#EFECE4] text-sm font-semibold">
+              <div className="inline-flex items-center border border-[#D8D1C5] rounded-lg bg-white overflow-hidden h-12">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="px-3.5 py-2.5 text-[#111111] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 transition-all"
+                  className="w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 transition-all"
                 >
-                  −
+                  <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="px-4 py-2.5 text-[#111111] bg-white min-w-[2.5rem] text-center">
+                <span className="w-10 text-center text-sm font-semibold text-[#111111] tabular-nums">
                   {quantity}
                 </span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
                   onClick={() => setQuantity((q) => q + 1)}
-                  className="px-3.5 py-2.5 text-[#111111] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 transition-all"
+                  className="w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 transition-all"
                 >
-                  +
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
 
@@ -212,7 +213,7 @@ export default function ProductDetailPage() {
                 type="button"
                 disabled={!inStock}
                 onClick={() => addItem(product, quantity, selectedColor)}
-                className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all py-3.5 px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {inStock ? 'Add to Bag ✦' : 'Out of Stock'}
               </button>
@@ -222,7 +223,7 @@ export default function ProductDetailPage() {
               type="button"
               disabled={!inStock}
               onClick={handleBuyNow}
-              className="w-full bg-[#C5A87E] hover:bg-[#B5986E] active:scale-[0.99] text-[#111111] transition-all py-3.5 px-6 rounded text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full bg-[#C5A87E] hover:bg-[#B5986E] active:scale-[0.99] text-[#111111] transition-all py-3.5 px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Buy It Now (Razorpay / PhonePe)
             </button>

@@ -21,14 +21,16 @@ function ScrollToTop() {
 }
 
 export function AppRoutes() {
+  const location = useLocation();
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#111111]">
       <ScrollToTop />
       <AnnouncementBar />
       <Navbar />
       <CartDrawer />
-      <main className="flex-1">
-        <Routes>
+      <main key={location.pathname} className="flex-1 animate-page-enter">
+        <Routes location={location}>
           <Route path="/" element={<HomePage />} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/product/:slug" element={<ProductDetailPage />} />

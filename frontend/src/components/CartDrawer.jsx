@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Trash2, ShoppingBag } from 'lucide-react';
+import { X, Trash2, ShoppingBag, Minus, Plus } from 'lucide-react';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { api, assetUrl } from '../lib/api';
 import FreeShippingBar from './FreeShippingBar';
@@ -35,13 +35,13 @@ export default function CartDrawer() {
   return (
     <div
       onClick={closeCart}
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs animate-fade-in"
     >
       <div
         role="dialog"
         aria-label="Shopping Bag"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#F8F6F0] h-full flex flex-col justify-between shadow-2xl border-l border-[#E8E3D8]"
+        className="w-full max-w-md bg-[#F8F6F0] h-full flex flex-col justify-between shadow-2xl border-l border-[#E8E3D8] animate-slide-right"
       >
         <div className="p-5 border-b border-[#E8E3D8] flex items-center justify-between bg-white">
           <div className="flex items-center gap-2">
@@ -52,7 +52,7 @@ export default function CartDrawer() {
             type="button"
             aria-label="Close Bag"
             onClick={closeCart}
-            className="p-1.5 rounded-lg bg-[#EFECE4] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 text-[#111111] transition-all"
+            className="p-1.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
           >
             <X className="w-5 h-5" />
           </button>
@@ -67,7 +67,7 @@ export default function CartDrawer() {
               <Link
                 to="/shop"
                 onClick={closeCart}
-                className="inline-block px-6 py-2.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 text-xs font-semibold uppercase tracking-wider rounded transition-all"
+                className="inline-block px-6 py-2.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all"
               >
                 Explore Collection
               </Link>
@@ -93,30 +93,32 @@ export default function CartDrawer() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex items-center border border-[#D8D1C5] rounded-lg overflow-hidden text-xs bg-[#EFECE4]">
+                    <div className="inline-flex items-center border border-[#D8D1C5] rounded-lg bg-[#F8F6F0] overflow-hidden">
                       <button
                         type="button"
                         aria-label={`Decrease quantity of ${item.title}`}
                         onClick={() => updateQuantity(item.id, item.color, item.quantity - 1)}
-                        className="px-2.5 py-1.5 hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 font-bold transition-all"
+                        className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
                       >
-                        −
+                        <Minus className="w-3 h-3" />
                       </button>
-                      <span className="px-2.5 py-1.5 font-semibold bg-white">{item.quantity}</span>
+                      <span className="w-7 text-center text-xs font-semibold tabular-nums">
+                        {item.quantity}
+                      </span>
                       <button
                         type="button"
                         aria-label={`Increase quantity of ${item.title}`}
                         onClick={() => updateQuantity(item.id, item.color, item.quantity + 1)}
-                        className="px-2.5 py-1.5 hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 font-bold transition-all"
+                        className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
                       >
-                        +
+                        <Plus className="w-3 h-3" />
                       </button>
                     </div>
                     <button
                       type="button"
                       aria-label={`Remove ${item.title}`}
                       onClick={() => removeItem(item.id, item.color)}
-                      className="p-1.5 rounded-lg hover:bg-red-50 text-[#6B6560] hover:text-red-600 active:scale-95 transition-all"
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-[#6B6560] hover:text-red-600 active:scale-90 transition-all"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -153,7 +155,7 @@ export default function CartDrawer() {
                     <button
                       type="button"
                       onClick={() => addItem(u, 1)}
-                      className="px-3 py-1.5 rounded bg-[#EFECE4] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] font-bold text-[#111111] transition-all shrink-0"
+                      className="px-3 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] font-bold text-[#111111] transition-all shrink-0"
                     >
                       + Add
                     </button>
@@ -186,7 +188,7 @@ export default function CartDrawer() {
             <Link
               to="/checkout"
               onClick={closeCart}
-              className="block w-full text-center py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.99] rounded text-xs font-bold uppercase tracking-widest transition-all"
+              className="block w-full text-center py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.99] rounded-lg text-xs font-bold uppercase tracking-widest transition-all"
             >
               Proceed to Checkout →
             </Link>

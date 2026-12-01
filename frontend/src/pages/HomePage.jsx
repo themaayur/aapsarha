@@ -35,49 +35,49 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="border-b border-[#E8E3D8] bg-[#F4F1EA] min-h-[calc(100svh-6.5rem)] flex items-center py-6 sm:py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-          <div className="lg:col-span-6 space-y-4 text-center lg:text-left">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#A68758]">
+      <section className="border-b border-[#E8E3D8] bg-[#F4F1EA] py-6 sm:py-10 lg:py-16 lg:min-h-[76vh] flex items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
+          <div className="lg:col-span-5 space-y-4 sm:space-y-5 text-center lg:text-left">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A68758]">
               Everyday Premium Jewelry
             </p>
 
-            <h1 className="font-serif-luxury text-3xl sm:text-5xl lg:text-6xl text-[#111111] leading-[1.12] tracking-tight">
+            <h1 className="font-serif-luxury text-[2.1rem] sm:text-5xl lg:text-[3.5rem] text-[#111111] leading-[1.1] tracking-tight">
               Everyday Elegance,
               <br />
               <span className="italic font-normal">Eternal Shine.</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-[#6B6560] max-w-lg mx-auto lg:mx-0 leading-relaxed">
+            <p className="text-sm sm:text-base lg:text-[17px] text-[#6B6560] max-w-md mx-auto lg:mx-0 leading-relaxed">
               Premium, anti-tarnish, waterproof pieces designed for effortless beauty and lasting wear.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
               <Link
                 to="/shop"
-                className="px-7 py-3 rounded bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
+                className="px-7 py-3.5 rounded-lg bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
               >
                 Explore Collection
               </Link>
               <Link
                 to="/events"
-                className="px-7 py-3 rounded border border-[#111111] bg-white/70 hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[#111111] transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
+                className="px-7 py-3.5 rounded-lg border border-[#111111] bg-white/80 hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-[0.98] text-[#111111] transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
               >
                 Pune Pop-Up Fleas
               </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="relative rounded-2xl overflow-hidden border border-[#E8E3D8] shadow-lg bg-white aspect-video">
+          <div className="lg:col-span-7">
+            <div className="relative rounded-2xl overflow-hidden border border-[#E8E3D8] shadow-xl bg-[#F4F1EA] aspect-video">
               <img
                 src={assetUrl('brand/hero-banner.webp')}
                 alt="Aapsarha Everyday Premium Jewelry"
-                className="w-full h-full object-contain bg-[#F4F1EA]"
+                className="w-full h-full object-contain"
               />
               <Link
-                to="/product/victorian-bloom-locket"
-                className="absolute bottom-3 left-3 right-3 sm:right-auto bg-white/95 hover:bg-white active:scale-[0.99] backdrop-blur-md py-2 px-3.5 rounded-xl border border-[#E8E3D8] shadow-md flex items-center justify-between sm:justify-start gap-3 transition-all"
+                to="/product/bloom-charm-necklace"
+                className="absolute bottom-3 left-3 right-3 sm:right-auto bg-white/95 hover:bg-white active:scale-[0.98] backdrop-blur-md py-2.5 px-4 rounded-xl border border-[#E8E3D8] shadow-md flex items-center justify-between sm:justify-start gap-3 transition-all"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="w-7 h-7 rounded-full bg-[#111111] text-[#F8F6F0] flex items-center justify-center text-xs shrink-0">
@@ -87,7 +87,7 @@ export default function HomePage() {
                     <p className="text-[10px] uppercase tracking-widest text-[#A68758] font-bold">
                       Featured Piece
                     </p>
-                    <p className="text-xs font-bold text-[#111111]">Victorian Bloom Locket · ₹499</p>
+                    <p className="text-xs font-bold text-[#111111]">Bloom Charm Necklace · ₹499</p>
                   </div>
                 </div>
                 <ArrowRight className="w-4 h-4 text-[#111111] shrink-0" />
@@ -111,7 +111,7 @@ export default function HomePage() {
           </div>
           <Link
             to="/shop"
-            className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#111111] hover:text-[#A68758]"
+            className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#111111] hover:text-[#A68758] transition-colors"
           >
             <span>View Full Catalog</span>
             <ArrowRight className="w-4 h-4" />
@@ -123,7 +123,7 @@ export default function HomePage() {
             <Link
               key={cat}
               to={cat === 'All' ? '/shop' : `/shop?category=${encodeURIComponent(cat)}`}
-              className="px-4 py-1.5 rounded-full bg-[#EFECE4] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-xs font-semibold text-[#111111] whitespace-nowrap transition-all"
+              className="px-4 py-1.5 rounded-full border border-[#E8E3D8] bg-white hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-xs font-semibold text-[#111111] whitespace-nowrap transition-all"
             >
               {cat === 'All' ? 'All Pieces' : cat}
             </Link>
@@ -190,7 +190,7 @@ export default function HomePage() {
               </div>
               <Link
                 to="/events#invite"
-                className="block text-center w-full py-2.5 rounded bg-[#C5A87E] text-[#111111] font-bold text-xs uppercase tracking-wider hover:bg-[#D4AF37] active:scale-95 transition-all"
+                className="block text-center w-full py-2.5 rounded-lg bg-[#C5A87E] text-[#111111] font-bold text-xs uppercase tracking-wider hover:bg-[#D4AF37] active:scale-[0.98] transition-all"
               >
                 Invite Us Now →
               </Link>

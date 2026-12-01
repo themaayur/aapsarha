@@ -37,7 +37,7 @@ export default function Navbar() {
               type="button"
               aria-label="Toggle Menu"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-lg bg-[#EFECE4] hover:bg-[#E2DDD2] active:bg-[#D5CFC2] active:scale-95 text-[#111111] transition-all"
+              className="lg:hidden p-2 rounded-lg text-[#111111] hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -58,27 +58,22 @@ export default function Navbar() {
 
           <Link
             to="/"
-            className="flex items-center justify-center gap-2 justify-self-center active:scale-95 transition-transform"
+            className="flex items-center justify-center justify-self-center active:scale-95 transition-transform"
             aria-label="Aapsarha Home"
           >
             <img
               src={assetUrl('brand/logo-icon-star.png')}
-              alt=""
-              className="h-7 w-7 sm:h-9 sm:w-9 rounded-full object-contain shrink-0"
-            />
-            <img
-              src={assetUrl('brand/logo-text-black.png')}
               alt="Aapsarha"
-              className="h-6 sm:h-8 w-auto object-contain"
+              className="h-9 w-9 sm:h-11 sm:w-11 rounded-full object-contain"
             />
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3 justify-self-end">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 justify-self-end">
             <button
               type="button"
               aria-label="Search Catalog"
               onClick={() => setSearchOpen((v) => !v)}
-              className="p-2 rounded-lg hover:bg-[#EFECE4] active:bg-[#E2DDD2] active:scale-95 transition-all"
+              className="p-2 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
             >
               <Search className="w-5 h-5" strokeWidth={1.6} />
             </button>
@@ -87,7 +82,7 @@ export default function Navbar() {
               type="button"
               aria-label="Open Bag"
               onClick={openCart}
-              className="relative p-2 rounded-lg hover:bg-[#EFECE4] active:bg-[#E2DDD2] active:scale-95 transition-all flex items-center"
+              className="relative p-2 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all flex items-center"
             >
               <ShoppingBag className="w-5 h-5" strokeWidth={1.6} />
               <span
@@ -101,18 +96,18 @@ export default function Navbar() {
         </div>
 
         {searchOpen && (
-          <div className="border-t border-[#E8E3D8] bg-white px-4 py-3">
+          <div className="border-t border-[#E8E3D8] bg-white px-4 py-3 animate-page-enter">
             <form onSubmit={handleSearch} className="max-w-2xl mx-auto flex gap-2">
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search necklaces, hoops, lockets, SKU..."
-                className="flex-1 px-3.5 py-2 text-sm border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                className="flex-1 px-3.5 py-2 text-sm border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
               />
               <button
                 type="submit"
-                className="px-5 py-2 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 text-xs font-semibold uppercase tracking-wider rounded transition-all"
+                className="px-5 py-2 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all"
               >
                 Search
               </button>
@@ -124,41 +119,43 @@ export default function Navbar() {
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-start lg:hidden"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-start lg:hidden animate-fade-in"
         >
           <nav
             role="dialog"
             aria-label="Mobile Navigation"
             onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[82vw] bg-[#F8F6F0] h-full p-5 flex flex-col justify-between shadow-2xl border-r border-[#E8E3D8]"
+            className="w-72 max-w-[82vw] bg-[#F8F6F0] h-full p-5 flex flex-col justify-between shadow-2xl border-r border-[#E8E3D8] animate-slide-left"
           >
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-[#E8E3D8]">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <img
                     src={assetUrl('brand/logo-icon-star.png')}
-                    alt=""
-                    className="h-7 w-7 rounded-full object-contain"
+                    alt="Aapsarha"
+                    className="h-8 w-8 rounded-full object-contain"
                   />
-                  <span className="font-bold text-sm uppercase tracking-wider">Menu</span>
+                  <span className="font-bold text-xs uppercase tracking-widest text-[#111111]">
+                    Aapsarha
+                  </span>
                 </div>
                 <button
                   type="button"
                   aria-label="Close Menu"
                   onClick={() => setMobileOpen(false)}
-                  className="p-1.5 rounded-lg bg-[#EFECE4] hover:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
+                  className="p-1.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wider">
+              <div className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider">
                 {navLinks.map((link) => (
                   <Link
                     key={link.to}
                     to={link.to}
                     onClick={() => setMobileOpen(false)}
-                    className="px-3 py-2.5 rounded-lg hover:bg-[#EFECE4] active:bg-[#E2DDD2] transition-colors flex items-center justify-between"
+                    className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors flex items-center justify-between"
                   >
                     <span>{link.label}</span>
                     {link.dot && <span className="w-2 h-2 rounded-full bg-[#C5A87E]" />}
@@ -167,14 +164,14 @@ export default function Navbar() {
                 <Link
                   to="/track-order"
                   onClick={() => setMobileOpen(false)}
-                  className="px-3 py-2.5 rounded-lg hover:bg-[#EFECE4] active:bg-[#E2DDD2] transition-colors"
+                  className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
                 >
                   Track Your Order
                 </Link>
                 <Link
                   to="/about"
                   onClick={() => setMobileOpen(false)}
-                  className="px-3 py-2.5 rounded-lg hover:bg-[#EFECE4] active:bg-[#E2DDD2] transition-colors"
+                  className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
                 >
                   About Us
                 </Link>

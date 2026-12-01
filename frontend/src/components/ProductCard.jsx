@@ -76,7 +76,7 @@ export default function ProductCard({ product }) {
           type="button"
           disabled={!inStock}
           onClick={() => addItem(product, 1)}
-          className="px-2.5 sm:px-3.5 py-1.5 rounded bg-[#EFECE4] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+          className="px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
         >
           {inStock ? '+ Add' : 'Restocking'}
         </button>
