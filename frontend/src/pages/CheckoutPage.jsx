@@ -3,19 +3,21 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useCartStore, computeTotals } from '../store/useCartStore';
+import { useAuthStore } from '../store/useAuthStore';
 
 export default function CheckoutPage() {
   const { items, couponCode, discount, applyCouponState, clearCoupon, clearCart } = useCartStore();
+  const { user, addOrder } = useAuthStore();
   const { subtotal, shipping, total } = computeTotals(items, discount);
 
   const [form, setForm] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: 'Pune',
-    state: 'Maharashtra',
-    pincode: ''
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    address: user?.address || '',
+    city: user?.city || 'Pune',
+    state: user?.state || 'Maharashtra',
+    pincode: user?.pincode || ''
   });
   const [couponInput, setCouponInput] = useState(couponCode || '');
   const [couponFeedback, setCouponFeedback] = useState('');
@@ -56,6 +58,7 @@ export default function CheckoutPage() {
         paymentMethod
       });
       setConfirmedOrder(res.order);
+      addOrder(res.order);
       clearCart();
     } catch (err) {
       setError(err.message || 'Could not place order.');

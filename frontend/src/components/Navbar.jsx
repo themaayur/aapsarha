@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, Menu, X } from 'lucide-react';
+import { Search, ShoppingBag, Menu, X, User } from 'lucide-react';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { assetUrl } from '../lib/api';
 
@@ -69,7 +69,7 @@ export default function Navbar() {
             />
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 justify-self-end">
+          <div className="flex items-center gap-1 sm:gap-2 justify-self-end">
             <button
               type="button"
               aria-label="Search Catalog"
@@ -78,6 +78,14 @@ export default function Navbar() {
             >
               <Search className="w-5 h-5" strokeWidth={1.6} />
             </button>
+
+            <Link
+              to="/account"
+              aria-label="My Account"
+              className="p-2 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
+            >
+              <User className="w-5 h-5" strokeWidth={1.6} />
+            </Link>
 
             <button
               type="button"
@@ -163,6 +171,13 @@ export default function Navbar() {
                   {link.dot && <span className="w-2 h-2 rounded-full bg-[#C5A87E]" />}
                 </Link>
               ))}
+              <Link
+                to="/account"
+                onClick={() => setMobileOpen(false)}
+                className="px-3 py-2.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] transition-colors"
+              >
+                My Account
+              </Link>
               <Link
                 to="/track-order"
                 onClick={() => setMobileOpen(false)}

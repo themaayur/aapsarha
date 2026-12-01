@@ -1,0 +1,313 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { User, Package, LogOut, CheckCircle2 } from 'lucide-react';
+import { useAuthStore } from '../store/useAuthStore';
+
+export default function AccountPage() {
+  const { user, orders, login, updateProfile, logout } = useAuthStore();
+  const [tab, setTab] = useState('orders');
+
+  const [loginForm, setLoginForm] = useState({ fullName: '', phone: '', email: '' });
+  const [loginError, setLoginError] = useState('');
+
+  const [profileForm, setProfileForm] = useState({
+    fullName: user?.fullName || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    address: user?.address || '',
+    city: user?.city || 'Pune',
+    state: user?.state || 'Maharashtra',
+    pincode: user?.pincode || ''
+  });
+  const [savedNotice, setSavedNotice] = useState('');
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoginError('');
+    const digits = loginForm.phone.replace(/\D+/g, '').slice(-10);
+    if (!loginForm.fullName.trim() || digits.length !== 10) {
+      setLoginError('Please enter your name and a valid 10-digit mobile number.');
+      return;
+    }
+    login(loginForm);
+    setProfileForm({
+      fullName: loginForm.fullName.trim(),
+      phone: digits,
+      email: loginForm.email.trim(),
+      address: '',
+      city: 'Pune',
+      state: 'Maharashtra',
+      pincode: ''
+    });
+  };
+
+  const handleProfileSave = (e) => {
+    e.preventDefault();
+    updateProfile(profileForm);
+    setSavedNotice('Profile & shipping details updated.');
+    setTimeout(() => setSavedNotice(''), 3000);
+  };
+
+  if (!user) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-12 space-y-6">
+        <div className="text-center space-y-1">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#C5A87E]">
+            Aapsarha Account
+          </span>
+          <h1 className="font-serif-luxury text-3xl text-[#111111]">Sign In / Register</h1>
+          <p className="text-xs text-[#6B6560]">
+            View your purchases, track orders, and save your shipping address for faster checkout.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleLogin}
+          className="bg-white p-6 rounded-2xl border border-[#E8E3D8] space-y-4 text-xs"
+        >
+          {loginError && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700">
+              {loginError}
+            </div>
+          )}
+
+          <label className="block space-y-1">
+            <span className="font-semibold">Full Name *</span>
+            <input
+              required
+              value={loginForm.fullName}
+              onChange={(e) => setLoginForm({ ...loginForm, fullName: e.target.value })}
+              placeholder="Aditi Kulkarni"
+              className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="font-semibold">Mobile Number (10 digits) *</span>
+            <input
+              required
+              value={loginForm.phone}
+              onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
+              placeholder="9876543210"
+              className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="font-semibold">Email (Optional)</span>
+            <input
+              type="email"
+              value={loginForm.email}
+              onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+              placeholder="you@example.com"
+              className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+            />
+          </label>
+
+          <button
+            type="submit"
+            className="w-full py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.99] rounded-lg text-xs font-bold uppercase tracking-widest transition-all"
+          >
+            Continue to Account
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E8E3D8] pb-5">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-full bg-[#111111] text-[#F8F6F0] flex items-center justify-center">
+            <User className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="font-serif-luxury text-2xl sm:text-3xl text-[#111111]">
+              Hello, {user.fullName}
+            </h1>
+            <p className="text-xs text-[#6B6560]">
+              +91 {user.phone} {user.email ? `· ${user.email}` : ''}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={logout}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E8E3D8] bg-white hover:bg-[#F4F1EA] active:scale-95 text-xs font-semibold text-[#111111] transition-all self-start sm:self-auto"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setTab('orders')}
+          className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider active:scale-95 transition-all ${
+            tab === 'orders'
+              ? 'bg-[#111111] text-[#F8F6F0]'
+              : 'bg-white border border-[#E8E3D8] text-[#111111] hover:bg-[#F4F1EA]'
+          }`}
+        >
+          My Purchases ({orders.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('profile')}
+          className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider active:scale-95 transition-all ${
+            tab === 'profile'
+              ? 'bg-[#111111] text-[#F8F6F0]'
+              : 'bg-white border border-[#E8E3D8] text-[#111111] hover:bg-[#F4F1EA]'
+          }`}
+        >
+          Profile & Details
+        </button>
+      </div>
+
+      {tab === 'orders' ? (
+        <div className="space-y-4">
+          {orders.length === 0 ? (
+            <div className="bg-white p-8 rounded-2xl border border-[#E8E3D8] text-center space-y-3">
+              <Package className="w-8 h-8 text-[#C5A87E] mx-auto" />
+              <p className="text-sm font-semibold text-[#111111]">No purchases yet</p>
+              <p className="text-xs text-[#6B6560]">
+                Orders you place will appear here with tracking and payment details.
+              </p>
+              <Link
+                to="/shop"
+                className="inline-block px-6 py-2.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded-lg text-xs font-bold uppercase tracking-wider"
+              >
+                Explore Collection
+              </Link>
+            </div>
+          ) : (
+            orders.map((order) => (
+              <div
+                key={order.orderId}
+                className="bg-white p-5 rounded-2xl border border-[#E8E3D8] space-y-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E3D8] pb-3">
+                  <div>
+                    <span className="font-bold text-sm text-[#111111]">{order.orderId}</span>
+                    {order.createdAt && (
+                      <span className="text-[#6B6560] ml-2">
+                        · {new Date(order.createdAt).toLocaleDateString('en-IN')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8E3D8] text-[#A68758] font-bold uppercase">
+                      {order.status}
+                    </span>
+                    <Link
+                      to={`/track-order?orderId=${encodeURIComponent(order.orderId)}`}
+                      className="text-[#111111] font-semibold underline hover:text-[#A68758]"
+                    >
+                      Track
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  {(order.items || []).map((item, idx) => (
+                    <div key={`${item.id}-${idx}`} className="flex justify-between text-[#6B6560]">
+                      <span>
+                        {item.title} ({item.color}) × {item.quantity}
+                      </span>
+                      <span className="font-semibold text-[#111111]">
+                        ₹{item.lineTotal ?? item.price * item.quantity}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-2 border-t border-[#E8E3D8] flex justify-between font-bold text-[#111111]">
+                  <span className="uppercase">Paid via {order.paymentMethod}</span>
+                  <span>Total: ₹{order.total}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <form
+          onSubmit={handleProfileSave}
+          className="bg-white p-6 rounded-2xl border border-[#E8E3D8] space-y-4 text-xs"
+        >
+          {savedNotice && (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{savedNotice}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="space-y-1">
+              <span className="font-semibold">Full Name</span>
+              <input
+                required
+                value={profileForm.fullName}
+                onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold">Mobile Number</span>
+              <input
+                required
+                value={profileForm.phone}
+                onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+            </label>
+            <label className="space-y-1 sm:col-span-2">
+              <span className="font-semibold">Email</span>
+              <input
+                type="email"
+                value={profileForm.email}
+                onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+            </label>
+            <label className="space-y-1 sm:col-span-2">
+              <span className="font-semibold">Saved Shipping Address</span>
+              <input
+                value={profileForm.address}
+                onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                placeholder="Flat / Street / Landmark"
+                className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold">City</span>
+              <input
+                value={profileForm.city}
+                onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold">Pincode</span>
+              <input
+                value={profileForm.pincode}
+                onChange={(e) => setProfileForm({ ...profileForm, pincode: e.target.value })}
+                placeholder="412105"
+                className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            className="px-6 py-3 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 rounded-lg text-xs font-bold uppercase tracking-widest transition-all"
+          >
+            Save Details
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

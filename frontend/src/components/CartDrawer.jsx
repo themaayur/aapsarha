@@ -4,31 +4,38 @@ import { X, Trash2, ShoppingBag, Minus, Plus } from 'lucide-react';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { api, assetUrl } from '../lib/api';
 import FreeShippingBar from './FreeShippingBar';
+import { CategoryVisual } from './ProductCard';
 
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, discount } = useCartStore();
   const [upsells, setUpsells] = useState([]);
+  const [catalogImages, setCatalogImages] = useState({});
 
   const { subtotal, shipping, total, freeShippingUnlocked } = computeTotals(items, discount);
 
   useEffect(() => {
-    if (!isOpen || freeShippingUnlocked || items.length === 0) return;
+    if (!isOpen || items.length === 0) return;
     let active = true;
     api
-      .getProducts({ inStock: 'true', sort: 'price_asc', limit: 6 })
+      .getProducts({ inStock: 'true', sort: 'price_asc', limit: 20 })
       .then((res) => {
         if (!active) return;
+        const all = res.products || [];
+        const imgMap = {};
+        all.forEach((p) => {
+          if (p.image) imgMap[p.id] = p.image;
+        });
+        setCatalogImages(imgMap);
+
         const inBagIds = new Set(items.map((i) => i.id));
-        const suggestions = (res.products || [])
-          .filter((p) => !inBagIds.has(p.id) && p.price > 0)
-          .slice(0, 2);
+        const suggestions = all.filter((p) => !inBagIds.has(p.id) && p.price > 0).slice(0, 2);
         setUpsells(suggestions);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [isOpen, freeShippingUnlocked, items]);
+  }, [isOpen, items]);
 
   return (
     <div
@@ -79,84 +86,106 @@ export default function CartDrawer() {
             </div>
           ) : (
             <div className="space-y-3">
-              {items.map((item) => (
-                <div
-                  key={`${item.id}-${item.color}`}
-                  className="bg-white p-3.5 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
+              {items.map((item) => {
+                const imgPath = item.image || catalogImages[item.id] || '';
+                return (
+                  <div
+                    key={`${item.id}-${item.color}`}
+                    className="bg-white p-3 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-3 hover:border-[#D8D1C5] transition-colors"
+                  >
                     <Link
                       to={`/product/${item.slug}`}
                       onClick={closeCart}
-                      className="text-sm font-bold text-[#111111] hover:text-[#A68758] block truncate"
+                      className="flex items-center gap-3 min-w-0 flex-1 group"
                     >
-                      {item.title}
+                      <div className="w-14 h-14 rounded-lg bg-[#F4F1EA] overflow-hidden flex items-center justify-center shrink-0">
+                        {imgPath ? (
+                          <img
+                            src={assetUrl(imgPath)}
+                            alt={item.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <CategoryVisual category={item.category} className="w-7 h-7" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-sm font-bold text-[#111111] group-hover:text-[#A68758] block truncate transition-colors">
+                          {item.title}
+                        </span>
+                        <p className="text-[11px] text-[#6B6560]">
+                          {item.color} · ₹{item.price}
+                        </p>
+                      </div>
                     </Link>
-                    <p className="text-[11px] text-[#6B6560]">
-                      {item.color} · ₹{item.price}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="inline-flex items-center border border-[#D8D1C5] rounded-lg bg-[#F8F6F0] overflow-hidden">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="inline-flex items-center border border-[#D8D1C5] rounded-lg bg-[#F8F6F0] overflow-hidden">
+                        <button
+                          type="button"
+                          aria-label={`Decrease quantity of ${item.title}`}
+                          onClick={() => updateQuantity(item.id, item.color, item.quantity - 1)}
+                          className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-7 text-center text-xs font-semibold tabular-nums">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Increase quantity of ${item.title}`}
+                          onClick={() => updateQuantity(item.id, item.color, item.quantity + 1)}
+                          className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        aria-label={`Decrease quantity of ${item.title}`}
-                        onClick={() => updateQuantity(item.id, item.color, item.quantity - 1)}
-                        className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
+                        aria-label={`Remove ${item.title}`}
+                        onClick={() => removeItem(item.id, item.color)}
+                        className="p-1.5 rounded-lg hover:bg-red-50 text-[#6B6560] hover:text-red-600 active:scale-90 transition-all"
                       >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="w-7 text-center text-xs font-semibold tabular-nums">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Increase quantity of ${item.title}`}
-                        onClick={() => updateQuantity(item.id, item.color, item.quantity + 1)}
-                        className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
-                      >
-                        <Plus className="w-3 h-3" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${item.title}`}
-                      onClick={() => removeItem(item.id, item.color)}
-                      className="p-1.5 rounded-lg hover:bg-red-50 text-[#6B6560] hover:text-red-600 active:scale-90 transition-all"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
-          {!freeShippingUnlocked && items.length > 0 && upsells.length > 0 && (
+          {items.length > 0 && upsells.length > 0 && (
             <div className="pt-3 border-t border-[#E8E3D8] space-y-2.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B6560]">
-                Pair to unlock free delivery
+                {freeShippingUnlocked ? 'Complete your look' : 'Pair to unlock free delivery'}
               </p>
               <div className="space-y-2">
                 {upsells.map((u) => (
                   <div
                     key={u.id}
-                    className="bg-white p-2.5 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-2.5"
+                    className="bg-white p-2.5 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-2.5 hover:border-[#D8D1C5] transition-colors"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <Link
+                      to={`/product/${u.slug}`}
+                      onClick={closeCart}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 group"
+                    >
                       {u.image && (
                         <img
                           src={assetUrl(u.image)}
                           alt={u.title}
-                          className="w-10 h-10 rounded-lg object-cover bg-[#F4F1EA] shrink-0"
+                          className="w-11 h-11 rounded-lg object-cover bg-[#F4F1EA] shrink-0"
                         />
                       )}
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#111111] truncate">{u.title}</p>
+                        <p className="text-xs font-bold text-[#111111] group-hover:text-[#A68758] truncate transition-colors">
+                          {u.title}
+                        </p>
                         <p className="text-[11px] text-[#6B6560]">₹{u.price}</p>
                       </div>
-                    </div>
+                    </Link>
                     <button
                       type="button"
                       onClick={() => addItem(u, 1)}

@@ -65,6 +65,7 @@ export const useCartStore = create(
             sku: product.sku,
             price: product.price,
             category: product.category,
+            image: product.image || '',
             color: selectedColor,
             quantity
           });

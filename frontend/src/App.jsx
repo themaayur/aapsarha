@@ -11,6 +11,7 @@ import CheckoutPage from './pages/CheckoutPage';
 import EventsPage from './pages/EventsPage';
 import PolicyPage from './pages/PolicyPage';
 import TrackOrderPage from './pages/TrackOrderPage';
+import AccountPage from './pages/AccountPage';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -37,6 +38,7 @@ export function AppRoutes() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/track-order" element={<TrackOrderPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/about" element={<PolicyPage type="about" />} />
           <Route path="/policy/shipping" element={<PolicyPage type="shipping" />} />
           <Route path="/policy/returns" element={<PolicyPage type="returns" />} />

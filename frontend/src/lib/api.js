@@ -188,7 +188,12 @@ export const api = {
         const map = new Map(products.map((p) => [p.id, p]));
         const resolvedItems = (payload.items || []).map((i) => {
           const p = map.get(Number(i.id));
-          return { ...i, title: p?.title || 'Item', lineTotal: (p?.price || 0) * i.quantity };
+          return {
+            ...i,
+            title: p?.title || i.title || 'Item',
+            image: p?.image || i.image || '',
+            lineTotal: (p?.price || i.price || 0) * i.quantity
+          };
         });
         const subtotal = resolvedItems.reduce((s, i) => s + i.lineTotal, 0);
         const couponResult = payload.couponCode ? validateStaticCoupon(payload.couponCode, subtotal, payload.customer?.phone) : null;
@@ -201,7 +206,8 @@ export const api = {
           paymentMethod: payload.paymentMethod,
           customer: payload.customer,
           items: resolvedItems,
-          total: Math.max(0, subtotal - discount) + shipping
+          total: Math.max(0, subtotal - discount) + shipping,
+          createdAt: new Date().toISOString()
         };
         staticOrders.set(orderId, order);
         return { order };

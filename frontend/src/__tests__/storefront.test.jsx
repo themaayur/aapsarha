@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { useCartStore, computeTotals, FREE_SHIPPING_THRESHOLD } from '../store/useCartStore';
+import { useAuthStore } from '../store/useAuthStore';
 
 const MOCK_PRODUCTS = [
   {
@@ -114,6 +115,7 @@ function mockFetchImplementation(url, options = {}) {
 describe('Aapsarha Storefront & Cart Logic', () => {
   beforeEach(() => {
     useCartStore.setState({ items: [], isOpen: false, couponCode: '', discount: 0 });
+    useAuthStore.setState({ user: null, orders: [] });
     vi.stubGlobal('fetch', vi.fn(mockFetchImplementation));
     vi.stubGlobal('scrollTo', vi.fn());
   });
@@ -321,5 +323,74 @@ describe('Aapsarha Storefront & Cart Logic', () => {
 
     await user.click(mobileNav.parentElement);
     expect(screen.queryByRole('dialog', { name: 'Mobile Navigation' })).not.toBeInTheDocument();
+  });
+
+  it('shows product image & clickable upsell in CartDrawer even after unlocking free shipping', async () => {
+    const user = userEvent.setup();
+    useCartStore.setState({
+      items: [
+        {
+          id: 6304,
+          slug: 'victorian-bloom-locket',
+          title: 'Victorian Bloom Locket',
+          sku: 'N001',
+          price: 499,
+          image: '/products/2025/10/Victorian-Bloom-Locket-03-e1768585336272.png',
+          color: 'Yellow',
+          quantity: 2
+        }
+      ],
+      isOpen: true
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'Shopping Bag' });
+    expect(within(drawer).getByRole('img', { name: 'Victorian Bloom Locket' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(drawer).getByText('Complete your look')).toBeInTheDocument();
+      expect(within(drawer).getByText('Twisted Gold Hoops')).toBeInTheDocument();
+    });
+    const productLink = within(drawer).getByRole('link', { name: /Victorian Bloom Locket/i });
+    expect(productLink).toHaveAttribute('href', '/product/victorian-bloom-locket');
+    await user.click(productLink);
+  });
+
+  it('supports AccountPage sign in, profile update, and viewing purchases', async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({
+      user: null,
+      orders: [
+        {
+          orderId: 'AAP-202699',
+          status: 'confirmed_test_mode',
+          paymentMethod: 'razorpay',
+          total: 499,
+          items: [{ id: 6304, title: 'Victorian Bloom Locket', color: 'Yellow', quantity: 1, lineTotal: 499 }]
+        }
+      ]
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/account']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
+    await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
+    await user.click(screen.getByRole('button', { name: /Continue to Account/i }));
+
+    expect(screen.getByText(/Hello, Aditi Kulkarni/i)).toBeInTheDocument();
+    expect(screen.getByText('AAP-202699')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Profile & Details/i }));
+    await user.type(screen.getByLabelText(/Saved Shipping Address/i), 'Baner Road');
+    await user.click(screen.getByRole('button', { name: /Save Details/i }));
+    expect(screen.getByText(/Profile & shipping details updated/i)).toBeInTheDocument();
   });
 });
