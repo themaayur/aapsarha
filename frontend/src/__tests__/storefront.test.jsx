@@ -115,7 +115,7 @@ function mockFetchImplementation(url, options = {}) {
 describe('Aapsarha Storefront & Cart Logic', () => {
   beforeEach(() => {
     useCartStore.setState({ items: [], isOpen: false, couponCode: '', discount: 0 });
-    useAuthStore.setState({ user: null, orders: [] });
+    useAuthStore.setState({ user: null, orders: [], wishlist: [] });
     vi.stubGlobal('fetch', vi.fn(mockFetchImplementation));
     vi.stubGlobal('scrollTo', vi.fn());
   });
@@ -392,5 +392,35 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     await user.type(screen.getByLabelText(/Saved Shipping Address/i), 'Baner Road');
     await user.click(screen.getByRole('button', { name: /Save Details/i }));
     expect(screen.getByText(/Profile & shipping details updated/i)).toBeInTheDocument();
+  });
+
+  it('supports Wishlist save/remove, Mini-Cart Login prompt, and Shared Bag URL loading', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Save Victorian Bloom Locket to wishlist/i }));
+    expect(useAuthStore.getState().wishlist).toHaveLength(1);
+
+    // Load shared bag URL
+    const payload = btoa(JSON.stringify([{ id: 6304, q: 1, c: 'Yellow' }]));
+    render(
+      <MemoryRouter initialEntries={[`/?bag=${encodeURIComponent(payload)}`]}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      const dialogs = screen.getAllByRole('dialog', { name: 'Shopping Bag' });
+      expect(within(dialogs[0]).getByText(/Login to save your cart for later/i)).toBeInTheDocument();
+      expect(within(dialogs[0]).getByRole('button', { name: 'Share Bag' })).toBeInTheDocument();
+    });
   });
 });

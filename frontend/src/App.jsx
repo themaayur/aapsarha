@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { api } from './lib/api';
+import { useCartStore } from './store/useCartStore';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
 import CartDrawer from './components/CartDrawer';
@@ -21,12 +23,51 @@ function ScrollToTop() {
   return null;
 }
 
+function SharedBagLoader() {
+  const { search, pathname } = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const bagParam = params.get('bag');
+    if (!bagParam) return;
+
+    let parsed;
+    try {
+      parsed = JSON.parse(decodeURIComponent(escape(atob(bagParam))));
+    } catch {
+      return;
+    }
+    if (!Array.isArray(parsed) || parsed.length === 0) return;
+
+    api
+      .getProducts()
+      .then((res) => {
+        const byId = new Map((res.products || []).map((p) => [p.id, p]));
+        const store = useCartStore.getState();
+        parsed.forEach((entry) => {
+          const prod = byId.get(Number(entry.id));
+          if (prod) {
+            store.addItem(prod, Number(entry.q) || 1, entry.c);
+          }
+        });
+        params.delete('bag');
+        const nextSearch = params.toString();
+        navigate(`${pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+      })
+      .catch(() => {});
+  }, [search, pathname, navigate]);
+
+  return null;
+}
+
 export function AppRoutes() {
   const location = useLocation();
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#111111]">
       <ScrollToTop />
+      <SharedBagLoader />
       <AnnouncementBar />
       <Navbar />
       <CartDrawer />

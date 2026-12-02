@@ -19,6 +19,7 @@ export const useAuthStore = create(
     (set, get) => ({
       user: null,
       orders: [],
+      wishlist: [],
 
       login: ({ fullName, phone, email }) => {
         const cleanPhone = String(phone || '').replace(/\D+/g, '').slice(-10);
@@ -45,6 +46,31 @@ export const useAuthStore = create(
       addOrder: (order) => {
         if (!order) return;
         set({ orders: [order, ...get().orders] });
+      },
+
+      toggleWishlist: (product) => {
+        if (!product) return;
+        const list = get().wishlist || [];
+        const exists = list.some((w) => w.id === product.id);
+        if (exists) {
+          set({ wishlist: list.filter((w) => w.id !== product.id) });
+        } else {
+          set({
+            wishlist: [
+              {
+                id: product.id,
+                slug: product.slug,
+                title: product.title,
+                sku: product.sku,
+                price: product.price,
+                category: product.category,
+                image: product.image || '',
+                stockStatus: product.stockStatus
+              },
+              ...list
+            ]
+          });
+        }
       },
 
       logout: () => set({ user: null })

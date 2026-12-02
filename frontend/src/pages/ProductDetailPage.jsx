@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, Heart } from 'lucide-react';
 import { api, assetUrl } from '../lib/api';
 import { useCartStore } from '../store/useCartStore';
+import { useAuthStore } from '../store/useAuthStore';
 import FreeShippingBar from '../components/FreeShippingBar';
 import ProductCard, { CategoryVisual } from '../components/ProductCard';
 
@@ -10,6 +11,8 @@ export default function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const addItem = useCartStore((s) => s.addItem);
+  const wishlist = useAuthStore((s) => s.wishlist || []);
+  const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
 
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
@@ -216,6 +219,21 @@ export default function ProductDetailPage() {
                 className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all py-3.5 px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {inStock ? 'Add to Bag ✦' : 'Out of Stock'}
+              </button>
+
+              <button
+                type="button"
+                aria-label="Save to Wishlist"
+                onClick={() => toggleWishlist(product)}
+                className="w-12 h-12 rounded-lg border border-[#D8D1C5] bg-white hover:bg-[#F4F1EA] active:scale-95 flex items-center justify-center transition-all shrink-0"
+              >
+                <Heart
+                  className={`w-5 h-5 ${
+                    wishlist.some((w) => w.id === product.id)
+                      ? 'fill-[#111111] text-[#111111]'
+                      : 'text-[#111111]'
+                  }`}
+                />
               </button>
             </div>
 

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Sparkles, Gem, Flower2 } from 'lucide-react';
+import { Sparkles, Gem, Flower2, Heart } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
+import { useAuthStore } from '../store/useAuthStore';
 import { assetUrl } from '../lib/api';
 
 export function CategoryVisual({ category, className = 'w-14 h-14' }) {
@@ -15,10 +16,30 @@ export function CategoryVisual({ category, className = 'w-14 h-14' }) {
 
 export default function ProductCard({ product }) {
   const addItem = useCartStore((s) => s.addItem);
+  const wishlist = useAuthStore((s) => s.wishlist || []);
+  const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
+  const isSaved = wishlist.some((w) => w.id === product.id);
   const inStock = product.stockStatus === 'instock';
 
   return (
-    <article className="bg-white rounded-xl border border-[#E8E3D8] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
+    <article className="bg-white rounded-xl border border-[#E8E3D8] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group relative">
+      <button
+        type="button"
+        aria-label={isSaved ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleWishlist(product);
+        }}
+        className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-white active:scale-90 border border-[#E8E3D8] flex items-center justify-center shadow-xs transition-all"
+      >
+        <Heart
+          className={`w-4 h-4 transition-colors ${
+            isSaved ? 'fill-[#111111] text-[#111111]' : 'text-[#6B6560]'
+          }`}
+        />
+      </button>
+
       <Link to={`/product/${product.slug}`} className="block">
         <div className="relative bg-[#F4F1EA] aspect-square flex flex-col items-center justify-center overflow-hidden">
           {product.image ? (

@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Trash2, ShoppingBag, Minus, Plus } from 'lucide-react';
+import { X, Trash2, ShoppingBag, Minus, Plus, Share2, Check, User } from 'lucide-react';
 import { useCartStore, computeTotals } from '../store/useCartStore';
+import { useAuthStore } from '../store/useAuthStore';
 import { api, assetUrl } from '../lib/api';
 import FreeShippingBar from './FreeShippingBar';
 import { CategoryVisual } from './ProductCard';
 
+export function buildShareBagUrl(items) {
+  const payload = items.map((i) => ({ id: i.id, q: i.quantity, c: i.color }));
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const base = import.meta.env.BASE_URL || '/';
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}${base}?bag=${encodeURIComponent(encoded)}`;
+}
+
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, discount } = useCartStore();
+  const user = useAuthStore((s) => s.user);
   const [upsells, setUpsells] = useState([]);
   const [catalogImages, setCatalogImages] = useState({});
+  const [copied, setCopied] = useState(false);
 
   const { subtotal, shipping, total, freeShippingUnlocked } = computeTotals(items, discount);
 
@@ -37,6 +48,18 @@ export default function CartDrawer() {
     };
   }, [isOpen, items]);
 
+  const handleShareBag = async () => {
+    if (items.length === 0) return;
+    const url = buildShareBagUrl(items);
+    try {
+      await navigator.clipboard?.writeText(url);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
   return (
     <div
       aria-hidden={!isOpen}
@@ -60,14 +83,27 @@ export default function CartDrawer() {
             <ShoppingBag className="w-5 h-5 text-[#111111]" />
             <h2 className="font-bold text-base tracking-tight">Your Bag</h2>
           </div>
-          <button
-            type="button"
-            aria-label="Close Bag"
-            onClick={closeCart}
-            className="p-1.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {items.length > 0 && (
+              <button
+                type="button"
+                aria-label="Share Bag"
+                onClick={handleShareBag}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] hover:bg-[#EDE9DF] active:scale-95 text-[11px] font-semibold text-[#111111] transition-all"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Share2 className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Copied!' : 'Share'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Close Bag"
+              onClick={closeCart}
+              className="p-1.5 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 text-[#111111] transition-all"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -153,6 +189,22 @@ export default function CartDrawer() {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {!user && items.length > 0 && (
+            <div className="bg-white p-3.5 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <User className="w-4 h-4 text-[#A68758] shrink-0" />
+                <p className="text-xs text-[#6B6560]">Login to save your cart for later</p>
+              </div>
+              <Link
+                to="/account?redirect=bag"
+                onClick={closeCart}
+                className="px-3 py-1.5 rounded-lg bg-[#EFECE4] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] font-bold text-[#111111] transition-all shrink-0"
+              >
+                Login
+              </Link>
             </div>
           )}
 

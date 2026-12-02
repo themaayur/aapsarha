@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { User, Package, LogOut, CheckCircle2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { User, Package, LogOut, CheckCircle2, Heart, Trash2 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
+import { useCartStore } from '../store/useCartStore';
+import { assetUrl } from '../lib/api';
 
 export default function AccountPage() {
-  const { user, orders, login, updateProfile, logout } = useAuthStore();
-  const [tab, setTab] = useState('orders');
+  const { user, orders, wishlist = [], login, updateProfile, toggleWishlist, logout } = useAuthStore();
+  const addItem = useCartStore((s) => s.addItem);
+  const openCart = useCartStore((s) => s.openCart);
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
+  const [tab, setTab] = useState('orders');
   const [loginForm, setLoginForm] = useState({ fullName: '', phone: '', email: '' });
   const [loginError, setLoginError] = useState('');
 
@@ -39,6 +45,11 @@ export default function AccountPage() {
       state: 'Maharashtra',
       pincode: ''
     });
+
+    if (searchParams.get('redirect') === 'bag') {
+      navigate('/');
+      openCart();
+    }
   };
 
   const handleProfileSave = (e) => {
@@ -57,7 +68,7 @@ export default function AccountPage() {
           </span>
           <h1 className="font-serif-luxury text-3xl text-[#111111]">Sign In / Register</h1>
           <p className="text-xs text-[#6B6560]">
-            View your purchases, track orders, and save your shipping address for faster checkout.
+            View your purchases, saved wishlist, and save your shipping address for faster checkout.
           </p>
         </div>
 
@@ -142,7 +153,7 @@ export default function AccountPage() {
         </button>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setTab('orders')}
@@ -153,6 +164,17 @@ export default function AccountPage() {
           }`}
         >
           My Purchases ({orders.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('wishlist')}
+          className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider active:scale-95 transition-all ${
+            tab === 'wishlist'
+              ? 'bg-[#111111] text-[#F8F6F0]'
+              : 'bg-white border border-[#E8E3D8] text-[#111111] hover:bg-[#F4F1EA]'
+          }`}
+        >
+          Wishlist ({wishlist.length})
         </button>
         <button
           type="button"
@@ -230,6 +252,67 @@ export default function AccountPage() {
                 </div>
               </div>
             ))
+          )}
+        </div>
+      ) : tab === 'wishlist' ? (
+        <div className="space-y-4">
+          {wishlist.length === 0 ? (
+            <div className="bg-white p-8 rounded-2xl border border-[#E8E3D8] text-center space-y-3">
+              <Heart className="w-8 h-8 text-[#C5A87E] mx-auto" />
+              <p className="text-sm font-semibold text-[#111111]">Your wishlist is empty</p>
+              <p className="text-xs text-[#6B6560]">
+                Tap the heart icon on any piece to save it here for later.
+              </p>
+              <Link
+                to="/shop"
+                className="inline-block px-6 py-2.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded-lg text-xs font-bold uppercase tracking-wider"
+              >
+                Browse Jewelry
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {wishlist.map((w) => (
+                <div
+                  key={w.id}
+                  className="bg-white p-3.5 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-3"
+                >
+                  <Link to={`/product/${w.slug}`} className="flex items-center gap-3 min-w-0 flex-1 group">
+                    {w.image && (
+                      <img
+                        src={assetUrl(w.image)}
+                        alt={w.title}
+                        className="w-14 h-14 rounded-lg object-cover bg-[#F4F1EA] shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#111111] group-hover:text-[#A68758] truncate">
+                        {w.title}
+                      </p>
+                      <p className="text-xs text-[#6B6560]">₹{w.price}</p>
+                    </div>
+                  </Link>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={w.stockStatus === 'outofstock'}
+                      onClick={() => addItem(w, 1)}
+                      className="px-3 py-1.5 rounded-lg bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 text-[11px] font-bold uppercase disabled:opacity-40 transition-all"
+                    >
+                      + Bag
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${w.title} from wishlist`}
+                      onClick={() => toggleWishlist(w)}
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-[#6B6560] hover:text-red-600 active:scale-90 transition-all"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       ) : (
