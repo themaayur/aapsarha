@@ -83,6 +83,16 @@ export default function CheckoutPage() {
             <strong className="uppercase">{confirmedOrder.paymentMethod}</strong>
           </p>
           <p className="text-sm font-bold text-[#111111]">Total Paid: ₹{confirmedOrder.total}</p>
+          {confirmedOrder.paymentUrl && (
+            <div className="pt-2">
+              <a
+                href={confirmedOrder.paymentUrl}
+                className="inline-block px-7 py-3.5 bg-[#C5A87E] hover:bg-[#B5986E] text-[#111111] text-xs font-bold uppercase tracking-widest rounded-lg transition-all"
+              >
+                Complete Payment Now →
+              </a>
+            </div>
+          )}
           <div className="pt-4 flex justify-center gap-3">
             <Link
               to={`/track-order?orderId=${encodeURIComponent(confirmedOrder.orderId)}`}
