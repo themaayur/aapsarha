@@ -31,7 +31,7 @@ const POLICIES = {
     subtitle: 'Your Data & Security',
     paragraphs: [
       'Aapsarha collects only the personal information necessary to process and deliver your orders (name, email, phone number, billing/shipping address).',
-      'All online payments are processed securely through Razorpay and PhonePe. We never store your card or UPI credentials on our servers.'
+      'All online payments are processed securely through Razorpay (UPI, Cards & NetBanking), or you may choose Cash on Delivery. We never store your card or UPI credentials on our servers.'
     ]
   },
   terms: {

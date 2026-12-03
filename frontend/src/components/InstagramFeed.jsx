@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Instagram, Film } from 'lucide-react';
 import { api } from '../lib/api';
+import SmartImage from './SmartImage';
 
 export default function InstagramFeed() {
   const [feed, setFeed] = useState({
@@ -68,9 +69,13 @@ export default function InstagramFeed() {
               rel="noreferrer"
               className="group relative aspect-[4/5] rounded-xl overflow-hidden bg-[#F4F1EA] border border-[#E8E3D8]"
             >
-              <img
+              <SmartImage
                 src={item.media_type === 'VIDEO' ? item.thumbnail_url || item.media_url : item.media_url}
                 alt={item.caption ? item.caption.slice(0, 60) : 'Aapsarha Instagram post'}
+                loading="lazy"
+                decoding="async"
+                width={400}
+                height={500}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
               {item.media_type === 'VIDEO' && (

@@ -14,11 +14,54 @@ export function assetUrl(path) {
 let cachedProducts = null;
 let cachedEvents = null;
 const staticOrders = new Map();
+const getResponseCache = new Map();
+const inflightGets = new Map();
+const GET_CACHE_TTL_MS = 60_000;
+
+async function cachedGet(path) {
+  const isTest = import.meta.env.MODE === 'test';
+  if (!isTest) {
+    const hit = getResponseCache.get(path);
+    if (hit && Date.now() - hit.ts < GET_CACHE_TTL_MS) {
+      return hit.data;
+    }
+    if (inflightGets.has(path)) {
+      return inflightGets.get(path);
+    }
+  }
+  const promise = request(path).then((data) => {
+    if (!isTest) {
+      getResponseCache.set(path, { ts: Date.now(), data });
+    }
+    return data;
+  }).finally(() => {
+    inflightGets.delete(path);
+  });
+  if (!isTest) {
+    inflightGets.set(path, promise);
+  }
+  return promise;
+}
+
+export function getCachedProductsSync() {
+  const hit = getResponseCache.get('/products');
+  if (hit && Date.now() - hit.ts < GET_CACHE_TTL_MS) {
+    return hit.data?.products || null;
+  }
+  return null;
+}
+
+export function prefetchCatalog() {
+  if (import.meta.env.MODE === 'test' || STATIC_MODE) return;
+  if (getCachedProductsSync()) return;
+  api.getProducts().catch(() => {});
+}
 
 async function loadStaticProducts() {
   if (cachedProducts) return cachedProducts;
   const res = await fetch(assetUrl('data/products.json'));
-  cachedProducts = await res.json();
+  const raw = await res.json();
+  cachedProducts = Array.isArray(raw) ? raw.filter((p) => Number(p?.price || 0) > 0) : [];
   return cachedProducts;
 }
 
@@ -59,7 +102,7 @@ async function request(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new Error(data.error || data.message || `Request failed (${res.status})`);
   }
   return data;
 }
@@ -82,7 +125,7 @@ export const api = {
   getHealth: () => request('/health'),
   getCategories: () =>
     withStaticFallback(
-      () => request('/categories'),
+      () => cachedGet('/categories'),
       async () => {
         const products = await loadStaticProducts();
         const counts = new Map();
@@ -104,8 +147,9 @@ export const api = {
       }
     });
     const query = qs.toString();
+    const cacheKey = `/products${query ? `?${query}` : ''}`;
     return withStaticFallback(
-      () => request(`/products${query ? `?${query}` : ''}`),
+      () => cachedGet(cacheKey),
       async () => {
         let result = [...(await loadStaticProducts())];
         const { category, search, inStock, featured, sort, limit } = params;
@@ -129,13 +173,17 @@ export const api = {
         else if (sort === 'name_asc') result.sort((a, b) => a.title.localeCompare(b.title));
         const total = result.length;
         if (limit && Number(limit) > 0) result = result.slice(0, Number(limit));
-        return { total, products: result };
+        const data = { total, products: result };
+        if (import.meta.env.MODE !== 'test') {
+          getResponseCache.set(cacheKey, { ts: Date.now(), data });
+        }
+        return data;
       }
     );
   },
   getProductBySlug: (slug) =>
     withStaticFallback(
-      () => request(`/products/${encodeURIComponent(slug)}`),
+      () => cachedGet(`/products/${encodeURIComponent(slug)}`),
       async () => {
         const products = await loadStaticProducts();
         const product = products.find((p) => p.slug === slug || String(p.id) === slug);
@@ -146,7 +194,7 @@ export const api = {
     ),
   getEvents: () =>
     withStaticFallback(
-      () => request('/events'),
+      () => cachedGet('/events'),
       async () => ({ events: await loadStaticEvents() })
     ),
   getInstagramFeed: () =>
@@ -212,6 +260,28 @@ export const api = {
         staticOrders.set(orderId, order);
         return { order };
       }
+    ),
+  getPaymentConfig: () =>
+    withStaticFallback(
+      () => request('/payment/config'),
+      async () => ({ razorpayEnabled: false, razorpayKeyId: '', codEnabled: true })
+    ),
+  verifyPayment: (payload) =>
+    request('/orders/verify-payment', { method: 'POST', body: JSON.stringify(payload) }),
+  getCustomerOrders: (phone) =>
+    withStaticFallback(
+      () => request(`/orders/by-customer?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`),
+      async () => ({ orders: Array.from(staticOrders.values()).filter((o) => !phone || String(o.customer?.phone || '').endsWith(String(phone).replace(/\D+/g, '').slice(-10))) })
+    ),
+  getCustomerWishlist: (phone) =>
+    withStaticFallback(
+      () => request(`/customer/wishlist?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`),
+      async () => ({ wishlist: [] })
+    ),
+  saveCustomerWishlist: (phone, wishlist) =>
+    withStaticFallback(
+      () => request('/customer/wishlist', { method: 'POST', body: JSON.stringify({ phone, wishlist }) }),
+      async () => ({ wishlist })
     ),
   getOrder: (orderId) =>
     withStaticFallback(

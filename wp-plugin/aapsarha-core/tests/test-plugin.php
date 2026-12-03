@@ -40,12 +40,18 @@ class WP_REST_Response {
 class WP_REST_Request {
     private $params = [];
     private $json = [];
-    public function __construct($params = [], $json = []) {
+    private $raw = '';
+    private $headers = [];
+    public function __construct($params = [], $json = [], $raw = '', $headers = []) {
         $this->params = $params;
         $this->json = $json;
+        $this->raw = $raw;
+        $this->headers = array_change_key_case($headers, CASE_LOWER);
     }
     public function get_param($k) { return $this->params[$k] ?? null; }
     public function get_json_params() { return $this->json; }
+    public function get_body() { return $this->raw; }
+    public function get_header($k) { return $this->headers[strtolower($k)] ?? ''; }
     public function get_route() { return '/aapsarha/v1/products'; }
 }
 
@@ -190,13 +196,23 @@ assert_true($cart_auth->data['discount'] === 50.0 && $cart_auth->data['total'] =
 $cart_free = aapsarha_rest_cart_summary(new WP_REST_Request([], ['items' => [['id' => 6322, 'quantity' => 2]]]));
 assert_true($cart_free->data['shipping'] === 0 && $cart_free->data['freeShippingUnlocked'] === true, 'unlocks free shipping at 649+');
 
-// 5. Checkout order creation + paymentUrl
-$order_res = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+// 5. Checkout order creation (COD + unconfigured Razorpay guard + payment/config)
+$cfg_res = aapsarha_rest_get_payment_config();
+assert_true($cfg_res->data['razorpayEnabled'] === false && $cfg_res->data['codEnabled'] === true, 'payment config reflects defaults');
+
+$rzp_err = aapsarha_rest_checkout_order(new WP_REST_Request([], [
     'customer' => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'city' => 'Pune', 'pincode' => '411045'],
     'items' => [['id' => 6322, 'quantity' => 1]],
     'paymentMethod' => 'razorpay'
 ]));
-assert_true($order_res->status === 201 && $order_res->data['order']['orderId'] === '9001' && strpos($order_res->data['order']['paymentUrl'], 'order-pay/9001') !== false, 'creates WC order with paymentUrl');
+assert_true(is_wp_error($rzp_err), 'blocks razorpay checkout when keys are not configured');
+
+$order_res = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'city' => 'Pune', 'pincode' => '411045'],
+    'items' => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod'
+]));
+assert_true($order_res->status === 201 && $order_res->data['requiresPayment'] === false && $order_res->data['order']['orderId'] === '9001' && strpos($order_res->data['order']['paymentUrl'], 'order-pay/9001') !== false, 'creates WC COD order with paymentUrl');
 
 // 6. Event inquiry + mail
 $evt_res = aapsarha_rest_submit_event_inquiry(new WP_REST_Request([], ['organizerName' => 'Riya', 'phone' => '9876543210', 'venueCity' => 'Hinjawadi, Pune']));
@@ -206,4 +222,20 @@ assert_true($evt_res->status === 201 && count($GLOBALS['__mails']) === 1, 'saves
 $ig = aapsarha_rest_get_instagram();
 assert_true($ig->data['configured'] === false && empty($ig->data['items']), 'instagram unconfigured fallback');
 
-echo "ALL 7 PHP PLUGIN TESTS PASSED\n";
+// 8. Website visibility filter hides ₹0 and _show_on_website=no
+assert_true(aapsarha_is_product_visible_on_website(new MockProduct(['id' => 1, 'slug' => 'x', 'title' => 'Free', 'sku' => 'X', 'price' => 0, 'regularPrice' => 0, 'description' => '', 'stockStatus' => 'instock'])) === false, 'hides zero-price products');
+
+// 9. Customer orders validation & Razorpay webhook signature check
+if (!function_exists('wc_get_orders')) {
+    function wc_get_orders($args = []) { return []; }
+}
+$bad_phone = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '123']));
+assert_true(is_wp_error($bad_phone), 'rejects invalid phone on customer orders');
+$ok_orders = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210']));
+assert_true(is_array($ok_orders->data['orders']), 'returns orders array for valid phone');
+
+$GLOBALS['__options']['aapsarha_razorpay_webhook_secret'] = 'whsec_test';
+$bad_wh = aapsarha_rest_razorpay_webhook(new WP_REST_Request([], [], '{"event":"payment.captured"}', ['x-razorpay-signature' => 'invalid']));
+assert_true(is_wp_error($bad_wh) && $bad_wh->code === 'invalid_signature', 'rejects invalid razorpay webhook signature');
+
+echo "ALL 13 PHP PLUGIN TESTS PASSED\n";

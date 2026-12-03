@@ -1,56 +1,108 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { Minus, Plus, Heart } from 'lucide-react';
-import { api, assetUrl } from '../lib/api';
+import { api, assetUrl, getCachedProductsSync } from '../lib/api';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import FreeShippingBar from '../components/FreeShippingBar';
 import ProductCard, { CategoryVisual } from '../components/ProductCard';
+import SmartImage from '../components/SmartImage';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const previewProduct = location.state?.product && location.state.product.slug === slug ? location.state.product : null;
+
   const addItem = useCartStore((s) => s.addItem);
+  const user = useAuthStore((s) => s.user);
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
 
-  const [product, setProduct] = useState(null);
+  const [product, setProduct] = useState(previewProduct);
   const [related, setRelated] = useState([]);
-  const [selectedColor, setSelectedColor] = useState('');
-  const [activeImage, setActiveImage] = useState('');
+  const [relatedLoading, setRelatedLoading] = useState(true);
+  const [selectedColor, setSelectedColor] = useState(previewProduct?.colors?.[0] || '');
+  const [activeImage, setActiveImage] = useState(previewProduct?.image || previewProduct?.gallery?.[0] || '');
   const [quantity, setQuantity] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!previewProduct);
   const [error, setError] = useState('');
+  const [wishlistPrompt, setWishlistPrompt] = useState(false);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const initial = location.state?.product && location.state.product.slug === slug ? location.state.product : null;
+    if (initial) {
+      setProduct(initial);
+      setSelectedColor(initial.colors?.[0] || 'Default');
+      setActiveImage(initial.image || initial.gallery?.[0] || '');
+      setLoading(false);
+      const cached = getCachedProductsSync();
+      if (cached) {
+        const seeded = cached.filter((p) => p.id !== initial.id && p.category === initial.category).slice(0, 4);
+        setRelated(seeded);
+      } else {
+        setRelated([]);
+      }
+    } else {
+      setProduct(null);
+      setRelated([]);
+      setLoading(true);
+    }
+    setRelatedLoading(true);
     setError('');
     setQuantity(1);
+    setWishlistPrompt(false);
+
     api
       .getProductBySlug(slug)
       .then((data) => {
         if (!active) return;
+        if (!data?.product) {
+          setError('Product not found');
+          return;
+        }
         setProduct(data.product);
         setRelated(data.related || []);
-        setSelectedColor(data.product.colors?.[0] || 'Default');
-        setActiveImage(data.product.image || data.product.gallery?.[0] || '');
+        setSelectedColor((prev) => prev || data.product.colors?.[0] || 'Default');
+        setActiveImage((prev) => prev || data.product.image || data.product.gallery?.[0] || '');
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Product not found');
+        if (active && !initial) setError(err.message || 'Product not found');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setRelatedLoading(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, location.state]);
 
-  if (loading) {
+  if (loading && !product) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="h-96 bg-white rounded-2xl border border-[#E8E3D8] animate-pulse" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-16 space-y-6">
+        <div className="h-4 w-48 bg-[#EAE4D7] rounded animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="aspect-square rounded-2xl bg-gradient-to-r from-[#EFEAE0] via-[#F8F6F0] to-[#EFEAE0] border border-[#E8E3D8] animate-pulse" />
+            <div className="grid grid-cols-4 gap-3">
+              {[0, 1, 2, 3].map((n) => (
+                <div key={n} className="aspect-square rounded-xl bg-[#EAE4D7] animate-pulse" />
+              ))}
+            </div>
+          </div>
+          <div className="lg:col-span-5 space-y-5">
+            <div className="h-4 w-32 bg-[#EAE4D7] rounded animate-pulse" />
+            <div className="h-9 w-3/4 bg-[#EAE4D7] rounded animate-pulse" />
+            <div className="h-7 w-28 bg-[#EAE4D7] rounded animate-pulse" />
+            <div className="h-24 w-full bg-[#EFEAE0] rounded-xl animate-pulse" />
+            <div className="h-12 w-full bg-[#EAE4D7] rounded-lg animate-pulse" />
+            <div className="h-12 w-full bg-[#E5D7C0] rounded-lg animate-pulse" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -73,9 +125,22 @@ export default function ProductDetailPage() {
   const inStock = product.stockStatus === 'instock';
 
   const handleBuyNow = () => {
-    addItem(product, quantity, selectedColor);
     useCartStore.getState().closeCart();
-    navigate('/checkout');
+    navigate('/checkout', {
+      state: {
+        buyNowItem: {
+          id: product.id,
+          slug: product.slug,
+          title: product.title,
+          sku: product.sku,
+          price: product.price,
+          image: product.image,
+          category: product.category,
+          color: selectedColor || product.colors?.[0] || 'Default',
+          quantity
+        }
+      }
+    });
   };
 
   const galleryImages = Array.from(
@@ -98,9 +163,14 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-7 space-y-4">
           <div className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden">
             {activeImage ? (
-              <img
+              <SmartImage
                 src={assetUrl(activeImage)}
                 alt={product.title}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
+                width={800}
+                height={800}
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -126,9 +196,13 @@ export default function ProductDetailPage() {
                       : 'border-[#E8E3D8] opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <img
+                  <SmartImage
                     src={assetUrl(imgUrl)}
                     alt={`${product.title} view ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                    width={200}
+                    height={200}
                     className="w-full h-full object-cover"
                   />
                 </button>
@@ -224,7 +298,13 @@ export default function ProductDetailPage() {
               <button
                 type="button"
                 aria-label="Save to Wishlist"
-                onClick={() => toggleWishlist(product)}
+                onClick={() => {
+                  const wasSaved = wishlist.some((w) => w.id === product.id);
+                  toggleWishlist(product);
+                  if (!wasSaved && !user) {
+                    setWishlistPrompt(true);
+                  }
+                }}
                 className="w-12 h-12 rounded-lg border border-[#D8D1C5] bg-white hover:bg-[#F4F1EA] active:scale-95 flex items-center justify-center transition-all shrink-0"
               >
                 <Heart
@@ -237,13 +317,22 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
+            {wishlistPrompt && !user && (
+              <div className="p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E8E3D8] flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#6B6560]">Saved! Sign in to keep your wishlist across devices.</span>
+                <Link to="/account?tab=wishlist" className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0">
+                  Sign In →
+                </Link>
+              </div>
+            )}
+
             <button
               type="button"
               disabled={!inStock}
               onClick={handleBuyNow}
               className="w-full bg-[#C5A87E] hover:bg-[#B5986E] active:scale-[0.99] text-[#111111] transition-all py-3.5 px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Buy It Now (Razorpay / PhonePe)
+              Buy It Now (Express Checkout)
             </button>
           </div>
 
@@ -272,7 +361,7 @@ export default function ProductDetailPage() {
         </div>
       </div>
 
-      {related.length > 0 && (
+      {(related.length > 0 || relatedLoading) && (
         <section className="border-t border-[#E8E3D8] pt-12 space-y-6">
           <div>
             <span className="text-[11px] font-bold text-[#C5A87E] uppercase tracking-widest">
@@ -281,9 +370,14 @@ export default function ProductDetailPage() {
             <h2 className="font-serif-luxury text-2xl text-[#111111]">Pair With These Pieces</h2>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-            {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
+            {related.length > 0
+              ? related.map((p) => <ProductCard key={p.id} product={p} />)
+              : [1, 2, 3, 4].map((n) => (
+                  <div
+                    key={n}
+                    className="h-64 sm:h-80 rounded-xl bg-white border border-[#E8E3D8] animate-pulse"
+                  />
+                ))}
           </div>
         </section>
       )}

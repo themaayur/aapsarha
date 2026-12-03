@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { api, assetUrl } from '../lib/api';
+import { api, assetUrl, prefetchCatalog } from '../lib/api';
 import TrustStrip from '../components/TrustStrip';
 import ProductCard from '../components/ProductCard';
 import InstagramFeed from '../components/InstagramFeed';
+import SmartImage from '../components/SmartImage';
 
 const QUICK_CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain'];
 
@@ -23,6 +24,7 @@ export default function HomePage() {
         if (!active) return;
         setFeatured(prodData.products || []);
         setEvents((evtData.events || []).slice(0, 2));
+        prefetchCatalog();
       })
       .catch(() => {})
       .finally(() => {
@@ -70,27 +72,32 @@ export default function HomePage() {
 
           <div className="lg:col-span-7">
             <div className="relative rounded-2xl overflow-hidden border border-[#E8E3D8] shadow-xl bg-[#F4F1EA] aspect-video">
-              <img
+              <SmartImage
                 src={assetUrl('brand/hero-banner.webp')}
                 alt="Aapsarha Everyday Premium Jewelry"
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
+                width={1280}
+                height={720}
                 className="w-full h-full object-contain"
               />
               <Link
                 to="/product/bloom-charm-necklace"
-                className="absolute bottom-3 left-3 right-3 sm:right-auto bg-white/95 hover:bg-white active:scale-[0.98] backdrop-blur-md py-2.5 px-4 rounded-xl border border-[#E8E3D8] shadow-md flex items-center justify-between sm:justify-start gap-3 transition-all"
+                className="group absolute bottom-3 left-3 right-3 sm:right-auto bg-white/95 hover:bg-white hover:-translate-y-0.5 hover:shadow-xl hover:border-[#C5A87E] active:scale-[0.98] backdrop-blur-md py-2.5 px-4 rounded-xl border border-[#E8E3D8] shadow-md flex items-center justify-between sm:justify-start gap-3 transition-all duration-300"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-full bg-[#111111] text-[#F8F6F0] flex items-center justify-center text-xs shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-[#111111] group-hover:bg-[#A68758] text-[#F8F6F0] flex items-center justify-center text-xs shrink-0 transition-colors">
                     ✦
                   </span>
                   <div>
                     <p className="text-[10px] uppercase tracking-widest text-[#A68758] font-bold">
                       Featured Piece
                     </p>
-                    <p className="text-xs font-bold text-[#111111]">Bloom Charm Necklace · ₹499</p>
+                    <p className="text-xs font-bold text-[#111111] group-hover:text-[#A68758] transition-colors">Bloom Charm Necklace · ₹499</p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#111111] shrink-0" />
+                <ArrowRight className="w-4 h-4 text-[#111111] group-hover:translate-x-0.5 shrink-0 transition-transform" />
               </Link>
             </div>
           </div>

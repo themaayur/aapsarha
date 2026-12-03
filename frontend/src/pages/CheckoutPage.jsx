@@ -1,12 +1,30 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 
+function loadRazorpayScript() {
+  if (typeof window !== 'undefined' && window.Razorpay) {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function CheckoutPage() {
-  const { items, couponCode, discount, applyCouponState, clearCoupon, clearCart } = useCartStore();
+  const location = useLocation();
+  const buyNowItem = location.state?.buyNowItem || null;
+  const isBuyNow = Boolean(buyNowItem);
+  const { items: cartItems, couponCode, discount, applyCouponState, clearCoupon, clearCart } = useCartStore();
+  const items = isBuyNow ? [buyNowItem] : cartItems;
   const { user, addOrder } = useAuthStore();
   const { subtotal, shipping, total } = computeTotals(items, discount);
 
@@ -22,9 +40,22 @@ export default function CheckoutPage() {
   const [couponInput, setCouponInput] = useState(couponCode || '');
   const [couponFeedback, setCouponFeedback] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('razorpay');
+  const [paymentConfig, setPaymentConfig] = useState({ razorpayEnabled: true, codEnabled: true });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getPaymentConfig?.().then((cfg) => {
+      if (!active || !cfg) return;
+      setPaymentConfig(cfg);
+      if (!cfg.razorpayEnabled && cfg.codEnabled) {
+        setPaymentMethod((prev) => (prev === 'razorpay' ? 'cod' : prev));
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleApplyCoupon = async () => {
     setCouponFeedback('');
@@ -57,9 +88,55 @@ export default function CheckoutPage() {
         couponCode: couponCode || '',
         paymentMethod
       });
+
+      if (res.requiresPayment && res.razorpay) {
+        const loaded = await loadRazorpayScript();
+        if (!loaded || !window.Razorpay) {
+          throw new Error('Could not load Razorpay checkout. Please try again.');
+        }
+        await new Promise((resolve, reject) => {
+          const rzp = new window.Razorpay({
+            key: res.razorpay.keyId,
+            amount: res.razorpay.amount,
+            currency: res.razorpay.currency || 'INR',
+            name: res.razorpay.name || 'Aapsarha',
+            description: `Order ${res.order.orderId}`,
+            order_id: res.razorpay.orderId,
+            prefill: {
+              name: form.fullName,
+              email: form.email,
+              contact: form.phone
+            },
+            theme: { color: '#111111' },
+            handler: async (response) => {
+              try {
+                await api.verifyPayment({
+                  wcOrderId: res.order.wcOrderId,
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature
+                });
+                const paidOrder = { ...res.order, status: 'processing', paymentId: response.razorpay_payment_id };
+                setConfirmedOrder(paidOrder);
+                addOrder(paidOrder);
+                if (!isBuyNow) clearCart();
+                resolve();
+              } catch (verifyErr) {
+                reject(verifyErr);
+              }
+            },
+            modal: {
+              ondismiss: () => reject(new Error('Payment cancelled. Your order is saved as pending.'))
+            }
+          });
+          rzp.open();
+        });
+        return;
+      }
+
       setConfirmedOrder(res.order);
       addOrder(res.order);
-      clearCart();
+      if (!isBuyNow) clearCart();
     } catch (err) {
       setError(err.message || 'Could not place order.');
     } finally {
@@ -219,35 +296,46 @@ export default function CheckoutPage() {
                 />
                 <div>
                   <p className="font-bold">Razorpay</p>
-                  <p className="text-[#6B6560]">UPI, Cards, NetBanking</p>
+                  <p className="text-[#6B6560]">
+                    {paymentConfig.razorpayEnabled ? 'UPI, Cards, NetBanking' : 'Add keys in WP Admin'}
+                  </p>
                 </div>
               </label>
 
-              <label
-                className={`p-3.5 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
-                  paymentMethod === 'phonepe' ? 'border-2 border-[#111111] bg-[#FAF8F5]' : 'border-[#E8E3D8]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="phonepe"
-                  checked={paymentMethod === 'phonepe'}
-                  onChange={() => setPaymentMethod('phonepe')}
-                  className="accent-[#111111]"
-                />
-                <div>
-                  <p className="font-bold">PhonePe PG</p>
-                  <p className="text-[#6B6560]">Instant UPI & Wallets</p>
-                </div>
-              </label>
+              {paymentConfig.codEnabled !== false && (
+                <label
+                  className={`p-3.5 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
+                    paymentMethod === 'cod' ? 'border-2 border-[#111111] bg-[#FAF8F5]' : 'border-[#E8E3D8]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="cod"
+                    checked={paymentMethod === 'cod'}
+                    onChange={() => setPaymentMethod('cod')}
+                    className="accent-[#111111]"
+                  />
+                  <div>
+                    <p className="font-bold">Cash on Delivery</p>
+                    <p className="text-[#6B6560]">Pay on delivery</p>
+                  </div>
+                </label>
+              )}
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-white p-6 rounded-2xl border border-[#E8E3D8] space-y-4">
-            <h2 className="font-bold text-base">Order Summary</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-base">Order Summary</h2>
+              {isBuyNow && (
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#C5A87E] text-[#A68758]">
+                  Express Buy Now
+                </span>
+              )}
+            </div>
 
             <div className="space-y-2.5 text-xs border-b border-[#E8E3D8] pb-4">
               {items.map((item) => (

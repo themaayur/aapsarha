@@ -31,18 +31,26 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#F8F6F0]/95 backdrop-blur-md border-b border-[#E8E3D8]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 grid grid-cols-3 items-center">
-          <div className="flex items-center justify-self-start">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="flex items-center gap-1 justify-self-start min-w-0">
             <button
               type="button"
               aria-label="Toggle Menu"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-[#111111] hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
+              className="xl:hidden p-2 rounded-lg text-[#111111] hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
             >
               <Menu className="w-5 h-5" />
             </button>
+            <button
+              type="button"
+              aria-label="Search Catalog"
+              onClick={() => setSearchOpen((v) => !v)}
+              className="xl:hidden p-2 rounded-lg text-[#111111] hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
+            >
+              <Search className="w-5 h-5" strokeWidth={1.6} />
+            </button>
 
-            <nav className="hidden lg:flex items-center gap-5 text-[12px] font-medium tracking-wide uppercase">
+            <nav className="hidden xl:flex items-center gap-4 2xl:gap-5 text-[12px] font-medium tracking-wide uppercase">
               {navLinks.map((link) => (
                 <Link
                   key={link.to}
@@ -74,7 +82,7 @@ export default function Navbar() {
               type="button"
               aria-label="Search Catalog"
               onClick={() => setSearchOpen((v) => !v)}
-              className="p-2 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
+              className="hidden xl:inline-flex p-2 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
             >
               <Search className="w-5 h-5" strokeWidth={1.6} />
             </button>
@@ -128,7 +136,7 @@ export default function Navbar() {
       <div
         aria-hidden={!mobileOpen}
         onClick={() => setMobileOpen(false)}
-        className={`fixed inset-0 z-50 flex justify-start lg:hidden transition-all duration-250 ease-out ${
+        className={`fixed inset-0 z-50 flex justify-start xl:hidden transition-all duration-250 ease-out ${
           mobileOpen
             ? 'bg-black/50 backdrop-blur-xs opacity-100 pointer-events-auto visible'
             : 'bg-black/0 opacity-0 pointer-events-none invisible'
@@ -158,6 +166,29 @@ export default function Navbar() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <form
+              onSubmit={(e) => {
+                handleSearch(e);
+                setMobileOpen(false);
+              }}
+              className="flex gap-1.5"
+            >
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search jewelry..."
+                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+              />
+              <button
+                type="submit"
+                aria-label="Go Search"
+                className="px-3 py-2 bg-[#111111] text-[#F8F6F0] rounded-lg flex items-center justify-center"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            </form>
 
             <div className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider">
               {navLinks.map((link) => (

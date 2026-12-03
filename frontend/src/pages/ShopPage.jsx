@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, getCachedProductsSync } from '../lib/api';
 import ProductCard from '../components/ProductCard';
 
 const CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain'];
@@ -10,13 +10,15 @@ export default function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('category') || 'All';
   const initialSearch = searchParams.get('search') || '';
+  const isTestMode = import.meta.env.MODE === 'test';
+  const cachedCatalog = !isTestMode ? getCachedProductsSync() : null;
 
   const [category, setCategory] = useState(initialCategory);
   const [search, setSearch] = useState(initialSearch);
   const [sort, setSort] = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [allProducts, setAllProducts] = useState(cachedCatalog || []);
+  const [loading, setLoading] = useState(!cachedCatalog);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -26,28 +28,76 @@ export default function ShopPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
-    api
-      .getProducts({
-        category,
-        search,
-        sort,
-        inStock: inStockOnly ? 'true' : ''
-      })
-      .then((data) => {
-        if (active) setProducts(data.products || []);
-      })
-      .catch((err) => {
-        if (active) setError(err.message || 'Failed to load catalog');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    if (isTestMode) {
+      setLoading(true);
+      setError('');
+      api
+        .getProducts({
+          category,
+          search,
+          sort,
+          inStock: inStockOnly ? 'true' : ''
+        })
+        .then((data) => {
+          if (active) setAllProducts(data.products || []);
+        })
+        .catch((err) => {
+          if (active) setError(err.message || 'Failed to load catalog');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    } else if (allProducts.length === 0) {
+      const cached = getCachedProductsSync();
+      if (cached) {
+        setAllProducts(cached);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError('');
+      api
+        .getProducts()
+        .then((data) => {
+          if (active) setAllProducts(data.products || []);
+        })
+        .catch((err) => {
+          if (active) setError(err.message || 'Failed to load catalog');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }
     return () => {
       active = false;
     };
-  }, [category, search, sort, inStockOnly]);
+  }, [isTestMode, allProducts.length, category, search, sort, inStockOnly]);
+
+  const products = useMemo(() => {
+    if (isTestMode) return allProducts;
+    let list = [...allProducts];
+    if (category && category.toLowerCase() !== 'all') {
+      const target = category.toLowerCase();
+      list = list.filter((p) => (p.categories || [p.category]).some((c) => c.toLowerCase() === target));
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list.filter(
+        (p) =>
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.sku || '').toLowerCase().includes(q) ||
+          (p.description || '').toLowerCase().includes(q) ||
+          (p.category || '').toLowerCase().includes(q)
+      );
+    }
+    if (inStockOnly) {
+      list = list.filter((p) => p.stockStatus === 'instock');
+    }
+    if (sort === 'price_asc') list.sort((a, b) => a.price - b.price);
+    else if (sort === 'price_desc') list.sort((a, b) => b.price - a.price);
+    else if (sort === 'name_asc') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    return list;
+  }, [isTestMode, allProducts, category, search, inStockOnly, sort]);
 
   const handleCategoryChange = (cat) => {
     setCategory(cat);

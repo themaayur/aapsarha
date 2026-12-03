@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Gem, Flower2, Heart } from 'lucide-react';
+import { Sparkles, Gem, Flower2, Heart, Minus, Plus } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { assetUrl } from '../lib/api';
+import SmartImage from './SmartImage';
 
 export function CategoryVisual({ category, className = 'w-14 h-14' }) {
   if (category === 'Chain') {
@@ -16,21 +18,36 @@ export function CategoryVisual({ category, className = 'w-14 h-14' }) {
 
 export default function ProductCard({ product }) {
   const addItem = useCartStore((s) => s.addItem);
+  const items = useCartStore((s) => s.items);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const user = useAuthStore((s) => s.user);
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
+  const [loginHint, setLoginHint] = useState(false);
+
   const isSaved = wishlist.some((w) => w.id === product.id);
   const inStock = product.stockStatus === 'instock';
+  const cartItemsForProduct = items.filter((i) => i.id === product.id);
+  const cartQty = cartItemsForProduct.reduce((sum, i) => sum + i.quantity, 0);
+  const primaryCartColor = cartItemsForProduct[0]?.color || product.colors?.[0] || 'Default';
+
+  const handleWishlistClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const wasSaved = isSaved;
+    toggleWishlist(product);
+    if (!wasSaved && !user) {
+      setLoginHint(true);
+      setTimeout(() => setLoginHint(false), 4500);
+    }
+  };
 
   return (
     <article className="bg-white rounded-xl border border-[#E8E3D8] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group relative">
       <button
         type="button"
         aria-label={isSaved ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          toggleWishlist(product);
-        }}
+        onClick={handleWishlistClick}
         className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-white active:scale-90 border border-[#E8E3D8] flex items-center justify-center shadow-xs transition-all"
       >
         <Heart
@@ -40,12 +57,25 @@ export default function ProductCard({ product }) {
         />
       </button>
 
-      <Link to={`/product/${product.slug}`} className="block">
+      {loginHint && (
+        <Link
+          to="/account?tab=wishlist"
+          className="absolute top-12 right-2.5 z-20 bg-[#111111] text-[#F8F6F0] text-[10px] font-semibold px-2.5 py-1.5 rounded-lg shadow-lg hover:bg-[#2A2825] transition-all"
+        >
+          Saved! Sign in to keep wishlist →
+        </Link>
+      )}
+
+      <Link to={`/product/${product.slug}`} state={{ product }} className="block">
         <div className="relative bg-[#F4F1EA] aspect-square flex flex-col items-center justify-center overflow-hidden">
           {product.image ? (
-            <img
+            <SmartImage
               src={assetUrl(product.image)}
               alt={product.title}
+              loading="lazy"
+              decoding="async"
+              width={800}
+              height={800}
               className="w-full h-full object-cover block group-hover:scale-105 transition-transform duration-500"
             />
           ) : (
@@ -93,14 +123,38 @@ export default function ProductCard({ product }) {
             </span>
           )}
         </div>
-        <button
-          type="button"
-          disabled={!inStock}
-          onClick={() => addItem(product, 1)}
-          className="px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-        >
-          {inStock ? '+ Add' : 'Restocking'}
-        </button>
+        {inStock && cartQty > 0 ? (
+          <div className="inline-flex items-center border border-[#111111] rounded-lg bg-[#111111] text-[#F8F6F0] overflow-hidden h-7 sm:h-8 shrink-0">
+            <button
+              type="button"
+              aria-label={`Decrease quantity of ${product.title}`}
+              onClick={() => updateQuantity(product.id, primaryCartColor, cartQty - 1)}
+              className="w-6 sm:w-7 h-full flex items-center justify-center hover:bg-[#2A2825] active:scale-90 transition-all"
+            >
+              <Minus className="w-3 h-3" />
+            </button>
+            <span className="w-5 sm:w-6 text-center text-[11px] sm:text-xs font-bold tabular-nums">
+              {cartQty}
+            </span>
+            <button
+              type="button"
+              aria-label={`Increase quantity of ${product.title}`}
+              onClick={() => addItem(product, 1, primaryCartColor)}
+              className="w-6 sm:w-7 h-full flex items-center justify-center hover:bg-[#2A2825] active:scale-90 transition-all"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={!inStock}
+            onClick={() => addItem(product, 1)}
+            className="px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+          >
+            {inStock ? '+ Add' : 'Restocking'}
+          </button>
+        )}
       </div>
     </article>
   );

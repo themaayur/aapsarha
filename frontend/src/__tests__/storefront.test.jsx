@@ -176,7 +176,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     expect(screen.queryByRole('dialog', { name: 'Shopping Bag' })).not.toBeInTheDocument();
   });
 
-  it('completes CheckoutPage flow with coupon and PhonePe payment selection', async () => {
+  it('completes CheckoutPage flow with coupon and Cash on Delivery selection', async () => {
     const user = userEvent.setup();
     useCartStore.setState({
       items: [
@@ -211,7 +211,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       expect(screen.getByText(/Applied AAPSARHA10/i)).toBeInTheDocument();
     });
 
-    await user.click(screen.getByLabelText(/PhonePe PG/i));
+    await user.click(screen.getByLabelText(/Cash on Delivery/i));
     await user.click(screen.getByRole('button', { name: /Pay ₹/i }));
 
     await waitFor(() => {
@@ -422,5 +422,69 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       expect(within(dialogs[0]).getByText(/Login to save your cart for later/i)).toBeInTheDocument();
       expect(within(dialogs[0]).getByRole('button', { name: 'Share Bag' })).toBeInTheDocument();
     });
+  });
+
+  it('renders NotFoundPage for unknown routes', () => {
+    render(
+      <MemoryRouter initialEntries={['/unknown-jewelry-page']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/Page not found/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Explore Collection/i })).toBeInTheDocument();
+  });
+
+  it('merges backend customer orders in useAuthStore without duplicates', () => {
+    useAuthStore.getState().addOrder({ orderId: 'AAP-101', status: 'pending', total: 499, createdAt: '2026-12-01T10:00:00Z' });
+    useAuthStore.getState().mergeOrders([
+      { orderId: 'AAP-101', status: 'processing', total: 499, createdAt: '2026-12-01T10:00:00Z' },
+      { orderId: 'AAP-102', status: 'completed', total: 899, createdAt: '2026-12-02T10:00:00Z' }
+    ]);
+    const orders = useAuthStore.getState().orders;
+    expect(orders).toHaveLength(2);
+    expect(orders[0].orderId).toBe('AAP-102');
+    expect(orders[1].status).toBe('processing');
+  });
+
+  it('keeps existing cart intact on Express Buy Now', async () => {
+    const user = userEvent.setup();
+    // Pre-populate cart with Twisted Gold Hoops
+    useCartStore.getState().addItem(
+      { id: 6557, slug: 'twisted-gold-hoops', title: 'Twisted Gold Hoops', price: 200, image: '' },
+      1,
+      '18K Yellow Gold'
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Buy It Now \(Express Checkout\)/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Buy It Now \(Express Checkout\)/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Express Buy Now/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Victorian Bloom Locket \(Yellow\) × 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Twisted Gold Hoops \(18K Yellow Gold\) × 1/i)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
+    await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
+    await user.type(screen.getByLabelText(/Street Address/i), 'Baner Road');
+    await user.type(screen.getByLabelText(/Pincode/i), '411045');
+    await user.click(screen.getByLabelText(/Cash on Delivery/i));
+    await user.click(screen.getByRole('button', { name: /Pay ₹/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Order Confirmed/i)).toBeInTheDocument();
+    });
+    // Existing cart item must still be preserved!
+    expect(useCartStore.getState().items).toHaveLength(1);
+    expect(useCartStore.getState().items[0].id).toBe(6557);
   });
 });

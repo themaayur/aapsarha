@@ -44,7 +44,7 @@ export default function Footer() {
           <p className="font-bold uppercase tracking-wider text-white text-[11px]">Stay Connected</p>
           <p className="text-[#AAA]">Follow our Pune pop-ups & new drops:</p>
           <p className="font-bold text-[#C5A87E]">Instagram: @aapsarha</p>
-          <p className="text-[#888] text-[11px]">Payments: Razorpay · PhonePe</p>
+          <p className="text-[#888] text-[11px]">Payments: Razorpay · COD</p>
         </div>
       </div>
 

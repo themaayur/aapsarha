@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { User, Package, LogOut, CheckCircle2, Heart, Trash2 } from 'lucide-react';
+import { User, Package, LogOut, CheckCircle2, Heart, Trash2, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
-import { assetUrl } from '../lib/api';
+import { api, assetUrl } from '../lib/api';
+import SmartImage from '../components/SmartImage';
 
 export default function AccountPage() {
-  const { user, orders, wishlist = [], login, updateProfile, toggleWishlist, logout } = useAuthStore();
+  const { user, orders, wishlist = [], login, updateProfile, mergeOrders, mergeWishlist, toggleWishlist, logout } = useAuthStore();
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState('orders');
+  const initialTab = searchParams.get('tab');
+  const [tab, setTab] = useState(
+    initialTab === 'wishlist' || initialTab === 'profile' ? initialTab : 'orders'
+  );
   const [loginForm, setLoginForm] = useState({ fullName: '', phone: '', email: '' });
   const [loginError, setLoginError] = useState('');
 
@@ -26,6 +30,40 @@ export default function AccountPage() {
     pincode: user?.pincode || ''
   });
   const [savedNotice, setSavedNotice] = useState('');
+  const [syncingOrders, setSyncingOrders] = useState(false);
+
+  const syncCustomerOrders = useCallback(async (phone) => {
+    const clean = String(phone || '').replace(/\D+/g, '').slice(-10);
+    if (clean.length !== 10 || typeof api.getCustomerOrders !== 'function') return;
+    setSyncingOrders(true);
+    try {
+      const res = await api.getCustomerOrders(clean);
+      if (Array.isArray(res?.orders)) {
+        mergeOrders(res.orders);
+      }
+    } catch {
+      // Keep local orders if backend sync endpoint is unavailable
+    } finally {
+      setSyncingOrders(false);
+    }
+  }, [mergeOrders]);
+
+  useEffect(() => {
+    if (user?.phone) {
+      syncCustomerOrders(user.phone);
+      if (import.meta.env.MODE !== 'test' && typeof api.getCustomerWishlist === 'function') {
+        api.getCustomerWishlist(user.phone).then((res) => {
+          if (Array.isArray(res?.wishlist)) {
+            mergeWishlist(res.wishlist);
+            const merged = useAuthStore.getState().wishlist || [];
+            if (merged.length > res.wishlist.length && typeof api.saveCustomerWishlist === 'function') {
+              api.saveCustomerWishlist(user.phone, merged).catch(() => {});
+            }
+          }
+        }).catch(() => {});
+      }
+    }
+  }, [user?.phone, syncCustomerOrders, mergeWishlist]);
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -191,6 +229,20 @@ export default function AccountPage() {
 
       {tab === 'orders' ? (
         <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-[#6B6560]">
+              {syncingOrders ? 'Syncing your orders...' : 'Showing orders linked to your mobile number.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => syncCustomerOrders(user.phone)}
+              disabled={syncingOrders}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:text-[#A68758] disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingOrders ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
           {orders.length === 0 ? (
             <div className="bg-white p-8 rounded-2xl border border-[#E8E3D8] text-center space-y-3">
               <Package className="w-8 h-8 text-[#C5A87E] mx-auto" />
@@ -279,10 +331,15 @@ export default function AccountPage() {
                 >
                   <Link to={`/product/${w.slug}`} className="flex items-center gap-3 min-w-0 flex-1 group">
                     {w.image && (
-                      <img
+                      <SmartImage
                         src={assetUrl(w.image)}
                         alt={w.title}
-                        className="w-14 h-14 rounded-lg object-cover bg-[#F4F1EA] shrink-0"
+                        loading="lazy"
+                        decoding="async"
+                        width={112}
+                        height={112}
+                        wrapperClassName="w-14 h-14 rounded-lg shrink-0"
+                        className="w-full h-full object-cover"
                       />
                     )}
                     <div className="min-w-0">

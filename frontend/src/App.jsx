@@ -14,6 +14,7 @@ import EventsPage from './pages/EventsPage';
 import PolicyPage from './pages/PolicyPage';
 import TrackOrderPage from './pages/TrackOrderPage';
 import AccountPage from './pages/AccountPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -85,6 +86,7 @@ export function AppRoutes() {
           <Route path="/policy/returns" element={<PolicyPage type="returns" />} />
           <Route path="/policy/privacy" element={<PolicyPage type="privacy" />} />
           <Route path="/policy/terms" element={<PolicyPage type="terms" />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
       <Footer />

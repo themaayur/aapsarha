@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { api } from '../lib/api';
 
 const memoryStorage = {
   getItem: () => null,
@@ -45,18 +46,35 @@ export const useAuthStore = create(
 
       addOrder: (order) => {
         if (!order) return;
-        set({ orders: [order, ...get().orders] });
+        const rest = get().orders.filter((o) => o.orderId !== order.orderId);
+        set({ orders: [order, ...rest] });
+      },
+
+      mergeOrders: (incomingOrders = []) => {
+        if (!Array.isArray(incomingOrders) || incomingOrders.length === 0) return;
+        const byId = new Map();
+        for (const o of get().orders) {
+          if (o?.orderId) byId.set(o.orderId, o);
+        }
+        for (const o of incomingOrders) {
+          if (o?.orderId) {
+            const prev = byId.get(o.orderId) || {};
+            byId.set(o.orderId, { ...prev, ...o });
+          }
+        }
+        const merged = Array.from(byId.values()).sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+        set({ orders: merged });
       },
 
       toggleWishlist: (product) => {
         if (!product) return;
         const list = get().wishlist || [];
         const exists = list.some((w) => w.id === product.id);
-        if (exists) {
-          set({ wishlist: list.filter((w) => w.id !== product.id) });
-        } else {
-          set({
-            wishlist: [
+        const nextList = exists
+          ? list.filter((w) => w.id !== product.id)
+          : [
               {
                 id: product.id,
                 slug: product.slug,
@@ -68,9 +86,24 @@ export const useAuthStore = create(
                 stockStatus: product.stockStatus
               },
               ...list
-            ]
-          });
+            ];
+        set({ wishlist: nextList });
+        const phone = get().user?.phone;
+        if (phone && import.meta.env.MODE !== 'test' && typeof api.saveCustomerWishlist === 'function') {
+          api.saveCustomerWishlist(phone, nextList).catch(() => {});
         }
+      },
+
+      mergeWishlist: (incoming = []) => {
+        if (!Array.isArray(incoming) || incoming.length === 0) return;
+        const current = get().wishlist || [];
+        const byId = new Map();
+        for (const item of [...current, ...incoming]) {
+          if (item?.id && !byId.has(item.id)) {
+            byId.set(item.id, item);
+          }
+        }
+        set({ wishlist: Array.from(byId.values()) });
       },
 
       logout: () => set({ user: null })

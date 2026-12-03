@@ -6,6 +6,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { api, assetUrl } from '../lib/api';
 import FreeShippingBar from './FreeShippingBar';
 import { CategoryVisual } from './ProductCard';
+import SmartImage from './SmartImage';
 
 export function buildShareBagUrl(items) {
   const payload = items.map((i) => ({ id: i.id, q: i.quantity, c: i.color }));
@@ -136,9 +137,13 @@ export default function CartDrawer() {
                     >
                       <div className="w-14 h-14 rounded-lg bg-[#F4F1EA] overflow-hidden flex items-center justify-center shrink-0">
                         {imgPath ? (
-                          <img
+                          <SmartImage
                             src={assetUrl(imgPath)}
                             alt={item.title}
+                            loading="lazy"
+                            decoding="async"
+                            width={112}
+                            height={112}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         ) : (
@@ -225,10 +230,15 @@ export default function CartDrawer() {
                       className="flex items-center gap-2.5 min-w-0 flex-1 group"
                     >
                       {u.image && (
-                        <img
+                        <SmartImage
                           src={assetUrl(u.image)}
                           alt={u.title}
-                          className="w-11 h-11 rounded-lg object-cover bg-[#F4F1EA] shrink-0"
+                          loading="lazy"
+                          decoding="async"
+                          width={88}
+                          height={88}
+                          wrapperClassName="w-11 h-11 rounded-lg shrink-0"
+                          className="w-full h-full object-cover"
                         />
                       )}
                       <div className="min-w-0">
