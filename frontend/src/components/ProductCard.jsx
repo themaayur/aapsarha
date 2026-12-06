@@ -4,6 +4,7 @@ import { Sparkles, Gem, Flower2, Heart, Minus, Plus } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { assetUrl } from '../lib/api';
+import { getColorHex, resolveVariantImage } from '../lib/colors';
 import SmartImage from './SmartImage';
 
 export function CategoryVisual({ category, className = 'w-14 h-14' }) {
@@ -24,12 +25,20 @@ export default function ProductCard({ product }) {
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
   const [loginHint, setLoginHint] = useState(false);
+  const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+
+  const variationColors = (product.colors || []).filter((c) => c && c.toLowerCase() !== 'default');
+  const activeColor = variationColors[selectedColorIdx] || product.colors?.[0] || 'Default';
+  const displayImage =
+    variationColors.length > 1 && selectedColorIdx > 0
+      ? resolveVariantImage(product, activeColor, selectedColorIdx)
+      : product.image;
 
   const isSaved = wishlist.some((w) => w.id === product.id);
   const inStock = product.stockStatus === 'instock';
   const cartItemsForProduct = items.filter((i) => i.id === product.id);
   const cartQty = cartItemsForProduct.reduce((sum, i) => sum + i.quantity, 0);
-  const primaryCartColor = cartItemsForProduct[0]?.color || product.colors?.[0] || 'Default';
+  const primaryCartColor = cartItemsForProduct[0]?.color || activeColor;
 
   const handleWishlistClick = (e) => {
     e.preventDefault();
@@ -66,11 +75,12 @@ export default function ProductCard({ product }) {
         </Link>
       )}
 
-      <Link to={`/product/${product.slug}`} state={{ product }} className="block">
+      <Link to={`/product/${product.slug}`} state={{ product, selectedColor: activeColor }} className="block">
         <div className="relative bg-[#F4F1EA] aspect-square flex flex-col items-center justify-center overflow-hidden">
-          {product.image ? (
+          {displayImage ? (
             <SmartImage
-              src={assetUrl(product.image)}
+              key={displayImage}
+              src={assetUrl(displayImage)}
               alt={product.title}
               loading="lazy"
               decoding="async"
@@ -98,6 +108,33 @@ export default function ProductCard({ product }) {
           >
             {inStock ? 'In Stock' : 'Sold Out'}
           </span>
+
+          {variationColors.length > 1 && (
+            <div
+              className="absolute bottom-2.5 left-2.5 z-10 flex items-center gap-1.5 bg-white/95 backdrop-blur-md px-2 py-1 rounded-full border border-[#E8E3D8]/80 shadow-sm"
+              aria-label={`Color variations for ${product.title}`}
+            >
+              {variationColors.map((c, idx) => (
+                <button
+                  key={c}
+                  type="button"
+                  title={c}
+                  aria-label={`Select ${c} variation`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSelectedColorIdx(idx);
+                  }}
+                  className={`w-3.5 h-3.5 rounded-full transition-all ${
+                    selectedColorIdx === idx
+                      ? 'ring-2 ring-[#111111]/85 ring-offset-1 ring-offset-white'
+                      : 'border border-black/20 hover:scale-110'
+                  }`}
+                  style={{ backgroundColor: getColorHex(c) }}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="p-3 sm:p-4 space-y-1">
@@ -139,7 +176,7 @@ export default function ProductCard({ product }) {
             <button
               type="button"
               aria-label={`Increase quantity of ${product.title}`}
-              onClick={() => addItem(product, 1, primaryCartColor)}
+              onClick={() => addItem(product, 1, primaryCartColor, { openDrawer: false })}
               className="w-6 sm:w-7 h-full flex items-center justify-center hover:bg-[#2A2825] active:scale-90 transition-all"
             >
               <Plus className="w-3 h-3" />
@@ -149,7 +186,7 @@ export default function ProductCard({ product }) {
           <button
             type="button"
             disabled={!inStock}
-            onClick={() => addItem(product, 1)}
+            onClick={() => addItem(product, 1, activeColor, { openDrawer: false })}
             className="px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
           >
             {inStock ? '+ Add' : 'Restocking'}

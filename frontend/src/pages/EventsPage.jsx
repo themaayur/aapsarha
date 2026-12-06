@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Calendar, MapPin, Phone, CheckCircle2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Calendar, MapPin, Phone, CheckCircle2, ArrowDown } from 'lucide-react';
 import { api } from '../lib/api';
+import DEFAULT_EVENTS from '../../public/data/events.json';
 
 export default function EventsPage() {
-  const [events, setEvents] = useState([]);
+  const [events, setEvents] = useState(import.meta.env.MODE === 'test' ? [] : DEFAULT_EVENTS);
+  const [showStickyInvite, setShowStickyInvite] = useState(true);
+  const inviteRef = useRef(null);
   const [form, setForm] = useState({
     organizerName: '',
     phone: '',
@@ -17,11 +20,36 @@ export default function EventsPage() {
   const [status, setStatus] = useState({ loading: false, error: '', success: '' });
 
   useEffect(() => {
+    let active = true;
     api
       .getEvents()
-      .then((d) => setEvents(d.events || []))
+      .then((d) => {
+        if (active && Array.isArray(d?.events) && d.events.length > 0) {
+          setEvents(d.events);
+        }
+      })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    const el = inviteRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyInvite(!entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const scrollToInvite = () => {
+    inviteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -84,7 +112,7 @@ export default function EventsPage() {
         ))}
       </section>
 
-      <section id="invite" className="bg-white rounded-2xl border border-[#E8E3D8] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <section id="invite" ref={inviteRef} className="scroll-mt-24 bg-white rounded-2xl border border-[#E8E3D8] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-5 space-y-3">
           <span className="text-[11px] font-bold text-[#C5A87E] uppercase tracking-widest">
             Host Aapsarha
@@ -196,6 +224,17 @@ export default function EventsPage() {
           </button>
         </form>
       </section>
+
+      {showStickyInvite && (
+        <button
+          type="button"
+          onClick={scrollToInvite}
+          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 shadow-xl border border-[#C5A87E]/50 text-xs font-bold uppercase tracking-wider transition-all"
+        >
+          <span>Invite Us</span>
+          <ArrowDown className="w-3.5 h-3.5 text-[#C5A87E]" />
+        </button>
+      )}
     </div>
   );
 }

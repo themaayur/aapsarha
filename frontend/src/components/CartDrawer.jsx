@@ -4,6 +4,7 @@ import { X, Trash2, ShoppingBag, Minus, Plus, Share2, Check, User } from 'lucide
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { api, assetUrl } from '../lib/api';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import FreeShippingBar from './FreeShippingBar';
 import { CategoryVisual } from './ProductCard';
 import SmartImage from './SmartImage';
@@ -19,6 +20,7 @@ export function buildShareBagUrl(items) {
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, discount } = useCartStore();
   const user = useAuthStore((s) => s.user);
+  useBodyScrollLock(isOpen);
   const [upsells, setUpsells] = useState([]);
   const [catalogImages, setCatalogImages] = useState({});
   const [copied, setCopied] = useState(false);
@@ -82,7 +84,7 @@ export default function CartDrawer() {
         <div className="p-5 border-b border-[#E8E3D8] flex items-center justify-between bg-white">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-[#111111]" />
-            <h2 className="font-bold text-base tracking-tight">Your Bag</h2>
+            <h2 className="font-serif-luxury text-xl text-[#111111]">Your Bag</h2>
           </div>
           <div className="flex items-center gap-1.5">
             {items.length > 0 && (

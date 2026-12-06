@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { Minus, Plus, Heart } from 'lucide-react';
 import { api, assetUrl, getCachedProductsSync } from '../lib/api';
+import { getColorHex, resolveVariantImage } from '../lib/colors';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
-import FreeShippingBar from '../components/FreeShippingBar';
 import ProductCard, { CategoryVisual } from '../components/ProductCard';
 import SmartImage from '../components/SmartImage';
 
@@ -19,11 +19,16 @@ export default function ProductDetailPage() {
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
 
+  const initialSelectedColor = location.state?.selectedColor || previewProduct?.colors?.[0] || '';
   const [product, setProduct] = useState(previewProduct);
   const [related, setRelated] = useState([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
-  const [selectedColor, setSelectedColor] = useState(previewProduct?.colors?.[0] || '');
-  const [activeImage, setActiveImage] = useState(previewProduct?.image || previewProduct?.gallery?.[0] || '');
+  const [selectedColor, setSelectedColor] = useState(initialSelectedColor);
+  const [activeImage, setActiveImage] = useState(() => {
+    if (!previewProduct) return '';
+    const idx = (previewProduct.colors || []).indexOf(initialSelectedColor);
+    return resolveVariantImage(previewProduct, initialSelectedColor, idx >= 0 ? idx : 0);
+  });
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(!previewProduct);
   const [error, setError] = useState('');
@@ -33,9 +38,11 @@ export default function ProductDetailPage() {
     let active = true;
     const initial = location.state?.product && location.state.product.slug === slug ? location.state.product : null;
     if (initial) {
+      const nextColor = location.state?.selectedColor || initial.colors?.[0] || 'Default';
+      const colorIdx = (initial.colors || []).indexOf(nextColor);
       setProduct(initial);
-      setSelectedColor(initial.colors?.[0] || 'Default');
-      setActiveImage(initial.image || initial.gallery?.[0] || '');
+      setSelectedColor(nextColor);
+      setActiveImage(resolveVariantImage(initial, nextColor, colorIdx >= 0 ? colorIdx : 0));
       setLoading(false);
       const cached = getCachedProductsSync();
       if (cached) {
@@ -164,6 +171,7 @@ export default function ProductDetailPage() {
           <div className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden">
             {activeImage ? (
               <SmartImage
+                key={activeImage}
                 src={assetUrl(activeImage)}
                 alt={product.title}
                 loading="eager"
@@ -209,8 +217,6 @@ export default function ProductDetailPage() {
               ))}
             </div>
           )}
-
-          <FreeShippingBar subtotal={product.price * quantity} />
         </div>
 
         <div className="lg:col-span-5 space-y-6">
@@ -219,7 +225,7 @@ export default function ProductDetailPage() {
               <span className="text-[#C5A87E] font-bold uppercase tracking-wider">{product.category}</span>
               <span className="text-[#6B6560]">SKU: {product.sku}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#111111] tracking-tight">
+            <h1 className="font-serif-luxury text-2xl sm:text-3xl text-[#111111] tracking-tight">
               {product.title}
             </h1>
             <div className="flex items-baseline gap-3 pt-2">
@@ -244,18 +250,26 @@ export default function ProductDetailPage() {
                 Color: <span className="font-normal text-[#6B6560]">{selectedColor}</span>
               </span>
               <div className="flex flex-wrap gap-2">
-                {product.colors.map((color) => (
+                {product.colors.map((color, idx) => (
                   <button
                     key={color}
                     type="button"
-                    onClick={() => setSelectedColor(color)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold active:scale-95 transition-all ${
+                    onClick={() => {
+                      setSelectedColor(color);
+                      const matchedImg = resolveVariantImage(product, color, idx);
+                      if (matchedImg) setActiveImage(matchedImg);
+                    }}
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold active:scale-95 transition-all ${
                       selectedColor === color
                         ? 'border-2 border-[#111111] bg-[#EFECE4] text-[#111111]'
                         : 'border border-[#E8E3D8] bg-white text-[#6B6560] hover:bg-[#F8F6F0] hover:border-[#111111]'
                     }`}
                   >
-                    {color}
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                      style={{ backgroundColor: getColorHex(color) }}
+                    />
+                    <span>{color}</span>
                   </button>
                 ))}
               </div>

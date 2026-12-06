@@ -11,19 +11,15 @@ const QUICK_CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain'];
 
 export default function HomePage() {
   const [featured, setFeatured] = useState([]);
-  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      api.getProducts({ featured: 'true', limit: 8 }),
-      api.getEvents()
-    ])
-      .then(([prodData, evtData]) => {
+    api
+      .getProducts({ featured: 'true', limit: 8 })
+      .then((prodData) => {
         if (!active) return;
         setFeatured(prodData.products || []);
-        setEvents((evtData.events || []).slice(0, 2));
         prefetchCatalog();
       })
       .catch(() => {})
@@ -60,12 +56,6 @@ export default function HomePage() {
                 className="px-7 py-3.5 rounded-lg bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
               >
                 Explore Collection
-              </Link>
-              <Link
-                to="/events"
-                className="px-7 py-3.5 rounded-lg border border-[#111111] bg-white/80 hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-[0.98] text-[#111111] transition-all text-xs font-bold uppercase tracking-widest w-full sm:w-auto text-center"
-              >
-                Pune Pop-Up Fleas
               </Link>
             </div>
           </div>
@@ -125,7 +115,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-4 mb-4">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-4 mb-4">
           {QUICK_CATEGORIES.map((cat) => (
             <Link
               key={cat}
@@ -153,8 +143,8 @@ export default function HomePage() {
       </section>
 
       <section className="bg-[#F4F1EA] border-t border-b border-[#E8E3D8] py-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mx-auto text-center space-y-2 mb-10">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="max-w-2xl mx-auto text-center space-y-3">
             <span className="text-[11px] font-bold tracking-widest uppercase text-[#C5A87E]">
               Experience Aapsarha Offline
             </span>
@@ -164,44 +154,35 @@ export default function HomePage() {
             <p className="text-sm text-[#6B6560]">
               We regularly pop up at IT parks, corporate campuses, and residential societies across Pune.
             </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {events.map((evt) => (
-              <div
-                key={evt.id}
-                className="bg-white p-6 rounded-xl border border-[#E8E3D8] space-y-2.5 shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-[#F8F6F0] border border-[#E8E3D8] text-[#A68758]">
-                    Past Event {evt.code}
-                  </span>
-                  <span className="text-xs text-[#6B6560]">{evt.date}</span>
-                </div>
-                <h3 className="font-bold text-base text-[#111111]">{evt.venue}</h3>
-                <p className="text-xs text-[#6B6560]">{evt.highlights}</p>
-              </div>
-            ))}
-
-            <div className="bg-[#111111] text-[#F8F6F0] p-6 rounded-xl flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
-                <span className="text-[10px] uppercase font-bold tracking-widest text-[#C5A87E]">
-                  Host Aapsarha
-                </span>
-                <h3 className="font-serif-luxury text-xl font-bold">
-                  Invite Us To Your Event
-                </h3>
-                <p className="text-xs text-[#D0C8B8]">
-                  Planning a corporate flea, gated-community bazaar, or college fest? Book an Aapsarha pop-up booth.
-                </p>
-              </div>
+            <div className="pt-2">
               <Link
-                to="/events#invite"
-                className="block text-center w-full py-2.5 rounded-lg bg-[#C5A87E] text-[#111111] font-bold text-xs uppercase tracking-wider hover:bg-[#D4AF37] active:scale-[0.98] transition-all"
+                to="/events"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-[0.98] text-xs font-bold uppercase tracking-widest text-[#111111] transition-all"
               >
-                Invite Us Now →
+                <span>Check our previous pop up fleas</span>
+                <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
+          </div>
+
+          <div className="bg-[#111111] text-[#F8F6F0] p-6 sm:p-8 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-lg">
+              <span className="text-[10px] uppercase font-bold tracking-widest text-[#C5A87E]">
+                Host Aapsarha
+              </span>
+              <h3 className="font-serif-luxury text-2xl font-bold">
+                Invite Us To Your Event
+              </h3>
+              <p className="text-xs sm:text-sm text-[#D0C8B8]">
+                Planning a corporate flea, gated-community bazaar, or college fest? Book an Aapsarha pop-up booth.
+              </p>
+            </div>
+            <Link
+              to="/events#invite"
+              className="shrink-0 text-center px-7 py-3.5 rounded-lg bg-[#C5A87E] text-[#111111] font-bold text-xs uppercase tracking-widest hover:bg-[#D4AF37] active:scale-[0.98] transition-all"
+            >
+              Invite Us Now →
+            </Link>
           </div>
         </div>
       </section>

@@ -137,7 +137,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     expect(over.total).toBe(699);
   });
 
-  it('renders HomePage with hero, featured products, and Pune events', async () => {
+  it('renders HomePage with hero, featured products, and pop-up fleas CTA', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <AppRoutes />
@@ -145,10 +145,12 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     );
 
     expect(screen.getByText(/Everyday Elegance/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Pune Pop-Up Fleas/i })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
     });
-    expect(screen.getByText('Malpani Smartworks, Baner, Pune')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Check our previous pop up fleas/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Invite Us Now/i })).toBeInTheDocument();
   });
 
   it('allows adding from ProductDetailPage with color selection and opens CartDrawer', async () => {
@@ -212,7 +214,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     });
 
     await user.click(screen.getByLabelText(/Cash on Delivery/i));
-    await user.click(screen.getByRole('button', { name: /Pay ₹/i }));
+    await user.click(screen.getAllByRole('button', { name: /Place COD Order|Pay ₹/i })[0]);
 
     await waitFor(() => {
       expect(screen.getByText(/Order Confirmed/i)).toBeInTheDocument();
@@ -479,15 +481,16 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     await waitFor(() => {
       expect(screen.getByText(/Express Buy Now/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Victorian Bloom Locket \(Yellow\) × 1/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Twisted Gold Hoops \(18K Yellow Gold\) × 1/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Victorian Bloom Locket').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Yellow · Qty 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/18K Yellow Gold · Qty 1/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
     await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
     await user.type(screen.getByLabelText(/Street Address/i), 'Baner Road');
     await user.type(screen.getByLabelText(/Pincode/i), '411045');
     await user.click(screen.getByLabelText(/Cash on Delivery/i));
-    await user.click(screen.getByRole('button', { name: /Pay ₹/i }));
+    await user.click(screen.getAllByRole('button', { name: /Place COD Order|Pay ₹/i })[0]);
 
     await waitFor(() => {
       expect(screen.getByText(/Order Confirmed/i)).toBeInTheDocument();
@@ -495,5 +498,106 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     // Existing cart item must still be preserved!
     expect(useCartStore.getState().items).toHaveLength(1);
     expect(useCartStore.getState().items[0].id).toBe(6557);
+  });
+
+  it('hides mobile sticky checkout bar on input focus and unhides on blur', async () => {
+    const user = userEvent.setup();
+    useCartStore.setState({
+      items: [
+        {
+          id: 6304,
+          slug: 'victorian-bloom-locket',
+          title: 'Victorian Bloom Locket',
+          sku: 'N001',
+          price: 499,
+          color: 'Yellow',
+          quantity: 1
+        }
+      ]
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    const stickyBar = screen.getByTestId('mobile-checkout-bar');
+    expect(stickyBar.className).toContain('translate-y-0');
+
+    const nameInput = screen.getByLabelText(/Full Name/i);
+    await user.click(nameInput);
+    expect(stickyBar.className).toContain('translate-y-full');
+
+    nameInput.blur();
+    await waitFor(() => {
+      expect(stickyBar.className).toContain('translate-y-0');
+    });
+  });
+
+  it('shows color variation circles on ProductCard and switches image on ProductDetailPage', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Victorian Bloom Locket' })).toBeInTheDocument();
+    });
+
+    const pinkBtn = screen.getByRole('button', { name: 'Pink' });
+    await user.click(pinkBtn);
+    expect(pinkBtn.className).toContain('border-[#111111]');
+  });
+
+  it('opens ShopPage Filter & Sort drawer and shows Payment Methods + OTP sign-in on CheckoutPage', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/shop']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: /Filter & Sort/i }));
+    expect(screen.getByRole('dialog', { name: /Filter and Sort/i })).toBeInTheDocument();
+    expect(screen.getByText('Price Range')).toBeInTheDocument();
+
+    useCartStore.setState({
+      items: [{ id: 6304, slug: 'victorian-bloom-locket', title: 'Victorian Bloom Locket', price: 499, color: 'Yellow', quantity: 1 }]
+    });
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Payment Methods')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Login \/ Register/i })).toBeInTheDocument();
+  });
+
+  it('adds and increments quantity on ShopPage ProductCard without opening CartDrawer', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/shop']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+
+    const addButtons = screen.getAllByRole('button', { name: /\+ Add/i });
+    await user.click(addButtons[0]);
+    expect(useCartStore.getState().isOpen).toBe(false);
+    expect(useCartStore.getState().items[0].quantity).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: /Increase quantity of/i }));
+    expect(useCartStore.getState().isOpen).toBe(false);
+    expect(useCartStore.getState().items[0].quantity).toBe(2);
   });
 });

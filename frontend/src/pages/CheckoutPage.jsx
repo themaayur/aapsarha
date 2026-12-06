@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
-import { api } from '../lib/api';
+import { CheckCircle2, CreditCard, Banknote, UserCheck, X } from 'lucide-react';
+import { api, assetUrl } from '../lib/api';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { CategoryVisual } from '../components/ProductCard';
+import SmartImage from '../components/SmartImage';
 
 function loadRazorpayScript() {
   if (typeof window !== 'undefined' && window.Razorpay) {
@@ -25,7 +29,7 @@ export default function CheckoutPage() {
   const isBuyNow = Boolean(buyNowItem);
   const { items: cartItems, couponCode, discount, applyCouponState, clearCoupon, clearCart } = useCartStore();
   const items = isBuyNow ? [buyNowItem] : cartItems;
-  const { user, addOrder } = useAuthStore();
+  const { user, login, updateProfile, addOrder } = useAuthStore();
   const { subtotal, shipping, total } = computeTotals(items, discount);
 
   const [form, setForm] = useState({
@@ -39,11 +43,40 @@ export default function CheckoutPage() {
   });
   const [couponInput, setCouponInput] = useState(couponCode || '');
   const [couponFeedback, setCouponFeedback] = useState('');
+  const [couponValid, setCouponValid] = useState(false);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('razorpay');
   const [paymentConfig, setPaymentConfig] = useState({ razorpayEnabled: true, codEnabled: true });
   const [submitting, setSubmitting] = useState(false);
+  const [isInputFocused, setIsInputFocused] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  const [showCheckoutLogin, setShowCheckoutLogin] = useState(false);
+  useBodyScrollLock(showCheckoutLogin && !user);
+  const [otpForm, setOtpForm] = useState({ fullName: '', phone: '', email: '' });
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpMsg, setOtpMsg] = useState('');
+  const [otpErr, setOtpErr] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    setForm((prev) => ({
+      fullName: prev.fullName || user.fullName || '',
+      email: user.email || prev.email || '',
+      phone: user.phone || prev.phone || '',
+      address: prev.address || user.address || '',
+      city: prev.city || user.city || 'Pune',
+      state: prev.state || user.state || 'Maharashtra',
+      pincode: prev.pincode || user.pincode || ''
+    }));
+  }, [user]);
+  const isDemoMode = import.meta.env.VITE_STATIC_MODE === 'true';
+  const payLabel = submitting
+    ? 'Processing...'
+    : `${paymentMethod === 'cod' ? 'Place COD Order' : `Pay ₹${total}`}${isDemoMode ? ' (Demo)' : ''}`;
 
   useEffect(() => {
     let active = true;
@@ -58,22 +91,113 @@ export default function CheckoutPage() {
   }, []);
 
   const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      clearCoupon();
+      setCouponValid(false);
+      setCouponFeedback('Enter a coupon code.');
+      return;
+    }
+    setApplyingCoupon(true);
     setCouponFeedback('');
     try {
       const summary = await api.getCartSummary({
         items: items.map((i) => ({ id: i.id, quantity: i.quantity, color: i.color })),
-        couponCode: couponInput,
+        couponCode: couponInput.trim(),
         phone: form.phone
       });
       if (summary.couponResult?.valid) {
         applyCouponState(summary.couponResult.code, summary.couponResult.discount);
+        setCouponValid(true);
         setCouponFeedback(summary.couponResult.message);
       } else {
         clearCoupon();
+        setCouponValid(false);
         setCouponFeedback(summary.couponResult?.message || 'Invalid coupon.');
       }
     } catch (err) {
+      setCouponValid(false);
       setCouponFeedback(err.message);
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const handleCheckoutSendOtp = async (e) => {
+    e.preventDefault();
+    setOtpErr('');
+    setOtpMsg('');
+    const digits = otpForm.phone.replace(/\D+/g, '').slice(-10);
+    const email = otpForm.email.trim().toLowerCase();
+    if (!otpForm.fullName.trim() || digits.length !== 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setOtpErr('Enter your name, 10-digit mobile number, and valid email.');
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const res = await api.sendCustomerOtp({
+        fullName: otpForm.fullName.trim(),
+        phone: digits,
+        email
+      });
+      setOtpStep(true);
+      setOtpMsg(res?.message || `OTP sent to ${email}.`);
+    } catch (err) {
+      setOtpErr(err.message || 'Could not send OTP.');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleCheckoutVerifyOtp = async (e) => {
+    e.preventDefault();
+    setOtpErr('');
+    const digits = otpForm.phone.replace(/\D+/g, '').slice(-10);
+    const email = otpForm.email.trim().toLowerCase();
+    const cleanOtp = otpCode.replace(/\D+/g, '');
+    if (cleanOtp.length !== 6) {
+      setOtpErr('Enter the 6-digit OTP sent to your email.');
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const res = await api.verifyCustomerOtp({
+        fullName: otpForm.fullName.trim(),
+        phone: digits,
+        email,
+        otp: cleanOtp
+      });
+      const loggedUser = res?.user || { fullName: otpForm.fullName.trim(), phone: digits, email };
+      login({ ...loggedUser, token: res?.token || 'local-session' });
+      setForm((prev) => ({
+        fullName: loggedUser.fullName || prev.fullName || '',
+        phone: loggedUser.phone || digits,
+        email: loggedUser.email || email,
+        address: loggedUser.address || prev.address || '',
+        city: loggedUser.city || prev.city || 'Pune',
+        state: loggedUser.state || prev.state || 'Maharashtra',
+        pincode: loggedUser.pincode || prev.pincode || ''
+      }));
+      setShowCheckoutLogin(false);
+      setOtpStep(false);
+      setOtpCode('');
+    } catch (err) {
+      setOtpErr(err.message || 'Invalid or expired OTP.');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const saveAddressToProfileIfNeeded = () => {
+    if (!user) return;
+    if (!user.address || !user.pincode || user.address !== form.address || user.pincode !== form.pincode) {
+      updateProfile({
+        fullName: form.fullName,
+        email: form.email || user.email,
+        address: form.address,
+        city: form.city,
+        state: form.state,
+        pincode: form.pincode
+      });
     }
   };
 
@@ -119,6 +243,7 @@ export default function CheckoutPage() {
                 const paidOrder = { ...res.order, status: 'processing', paymentId: response.razorpay_payment_id };
                 setConfirmedOrder(paidOrder);
                 addOrder(paidOrder);
+                saveAddressToProfileIfNeeded();
                 if (!isBuyNow) clearCart();
                 resolve();
               } catch (verifyErr) {
@@ -136,6 +261,7 @@ export default function CheckoutPage() {
 
       setConfirmedOrder(res.order);
       addOrder(res.order);
+      saveAddressToProfileIfNeeded();
       if (!isBuyNow) clearCart();
     } catch (err) {
       setError(err.message || 'Could not place order.');
@@ -205,14 +331,163 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h1 className="font-serif-luxury text-3xl text-[#111111] mb-8 border-b border-[#E8E3D8] pb-4">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-24 md:pb-10">
+      <h1 className="font-serif-luxury text-3xl text-[#111111] mb-6 border-b border-[#E8E3D8] pb-4">
         Checkout
       </h1>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      {!user && (
+        <div className="mb-6 bg-[#FAF8F5] border border-[#E8E3D8] rounded-2xl p-4 sm:p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <UserCheck className="w-5 h-5 text-[#A68758] shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-[#111111]">
+                  Already a customer?
+                </p>
+                <p className="text-[11px] text-[#6B6560]">
+                  Login to autofill, or register to save details for next time.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCheckoutLogin(true)}
+              className="shrink-0 px-4 py-2 rounded-lg border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#F8F6F0] text-xs font-bold uppercase tracking-wider text-[#111111] transition-colors"
+            >
+              Login / Register
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showCheckoutLogin &&
+        !user &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Login or Register"
+            onClick={() => setShowCheckoutLogin(false)}
+            className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-md bg-white rounded-2xl border border-[#E8E3D8] p-6 shadow-2xl space-y-4"
+            >
+              <button
+                type="button"
+                aria-label="Close Login Popup"
+                onClick={() => setShowCheckoutLogin(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-[#F4F1EA] text-[#111111]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="space-y-1 pr-8">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#C5A87E]">
+                  Aapsarha Account
+                </span>
+                <h2 className="font-serif-luxury text-2xl text-[#111111]">Login / Register</h2>
+                <p className="text-xs text-[#6B6560]">
+                  Login to autofill your saved address, or register to save details for next time.
+                </p>
+              </div>
+
+              <form
+                onSubmit={otpStep ? handleCheckoutVerifyOtp : handleCheckoutSendOtp}
+                className="space-y-3 text-xs"
+              >
+                {otpErr && <p className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 font-medium">{otpErr}</p>}
+                {otpMsg && <p className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-medium">{otpMsg}</p>}
+                {!otpStep ? (
+                  <div className="space-y-3">
+                    <input
+                      required
+                      value={otpForm.fullName}
+                      onChange={(e) => setOtpForm({ ...otpForm, fullName: e.target.value })}
+                      placeholder="Full Name *"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+                    />
+                    <input
+                      required
+                      value={otpForm.phone}
+                      onChange={(e) => setOtpForm({ ...otpForm, phone: e.target.value })}
+                      placeholder="10-digit Mobile *"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+                    />
+                    <input
+                      required
+                      type="email"
+                      value={otpForm.email}
+                      onChange={(e) => setOtpForm({ ...otpForm, email: e.target.value })}
+                      placeholder="Email for OTP *"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={otpLoading}
+                      className="w-full py-3 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded-lg font-bold uppercase tracking-wider disabled:opacity-60"
+                    >
+                      {otpLoading ? 'Sending...' : 'Send OTP'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <input
+                      required
+                      maxLength={6}
+                      inputMode="numeric"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit OTP"
+                      className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg text-center text-base tracking-[0.3em] font-bold focus:outline-none focus:border-[#111111]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={otpLoading}
+                      className="w-full py-3 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded-lg font-bold uppercase tracking-wider disabled:opacity-60"
+                    >
+                      {otpLoading ? 'Verifying...' : 'Verify & Autofill'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOtpStep(false)}
+                      className="block w-full text-center text-[11px] underline text-[#6B6560]"
+                    >
+                      Edit details
+                    </button>
+                  </div>
+                )}
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <form
+        id="checkout-form"
+        onSubmit={handleSubmit}
+        onFocusCapture={(e) => {
+          if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && e.target.type !== 'radio') {
+            setIsInputFocused(true);
+          }
+        }}
+        onBlurCapture={() => {
+          setTimeout(() => {
+            const active = document.activeElement;
+            const stillTyping =
+              active &&
+              ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) &&
+              active.type !== 'radio';
+            if (!stillTyping) setIsInputFocused(false);
+          }, 80);
+        }}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8"
+      >
         <div className="lg:col-span-7 space-y-6 bg-white p-6 rounded-2xl border border-[#E8E3D8]">
-          <h2 className="font-bold text-base">Shipping Details</h2>
+          <h2 className="font-serif-luxury text-xl text-[#111111]">Shipping Details</h2>
 
           {error && (
             <div className="p-3 rounded bg-red-50 border border-red-200 text-xs text-red-700">
@@ -241,7 +516,7 @@ export default function CheckoutPage() {
               />
             </label>
             <label className="space-y-1 sm:col-span-2">
-              <span className="font-semibold">Email (for order updates)</span>
+              <span className="font-semibold">Email</span>
               <input
                 type="email"
                 value={form.email}
@@ -279,10 +554,10 @@ export default function CheckoutPage() {
           </div>
 
           <div className="pt-4 border-t border-[#E8E3D8] space-y-3">
-            <h2 className="font-bold text-base">Payment Gateway</h2>
+            <h2 className="font-serif-luxury text-xl text-[#111111]">Payment Methods</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label
-                className={`p-3.5 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
+                className={`p-3.5 rounded-xl border cursor-pointer flex items-center gap-3 ${
                   paymentMethod === 'razorpay' ? 'border-2 border-[#111111] bg-[#FAF8F5]' : 'border-[#E8E3D8]'
                 }`}
               >
@@ -294,6 +569,9 @@ export default function CheckoutPage() {
                   onChange={() => setPaymentMethod('razorpay')}
                   className="accent-[#111111]"
                 />
+                <div className="w-8 h-8 rounded-lg bg-[#072654]/10 text-[#072654] flex items-center justify-center shrink-0">
+                  <CreditCard className="w-4 h-4" />
+                </div>
                 <div>
                   <p className="font-bold">Razorpay</p>
                   <p className="text-[#6B6560]">
@@ -304,7 +582,7 @@ export default function CheckoutPage() {
 
               {paymentConfig.codEnabled !== false && (
                 <label
-                  className={`p-3.5 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
+                  className={`p-3.5 rounded-xl border cursor-pointer flex items-center gap-3 ${
                     paymentMethod === 'cod' ? 'border-2 border-[#111111] bg-[#FAF8F5]' : 'border-[#E8E3D8]'
                   }`}
                 >
@@ -316,6 +594,9 @@ export default function CheckoutPage() {
                     onChange={() => setPaymentMethod('cod')}
                     className="accent-[#111111]"
                   />
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <Banknote className="w-4 h-4" />
+                  </div>
                   <div>
                     <p className="font-bold">Cash on Delivery</p>
                     <p className="text-[#6B6560]">Pay on delivery</p>
@@ -329,7 +610,7 @@ export default function CheckoutPage() {
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-white p-6 rounded-2xl border border-[#E8E3D8] space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-bold text-base">Order Summary</h2>
+              <h2 className="font-serif-luxury text-xl text-[#111111]">Order Summary</h2>
               {isBuyNow && (
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#C5A87E] text-[#A68758]">
                   Express Buy Now
@@ -337,13 +618,40 @@ export default function CheckoutPage() {
               )}
             </div>
 
-            <div className="space-y-2.5 text-xs border-b border-[#E8E3D8] pb-4">
+            <div className="space-y-2.5 border-b border-[#E8E3D8] pb-4">
               {items.map((item) => (
-                <div key={`${item.id}-${item.color}`} className="flex justify-between">
-                  <span className="text-[#111111]">
-                    {item.title} ({item.color}) × {item.quantity}
+                <div
+                  key={`${item.id}-${item.color}`}
+                  className="bg-[#FAF8F5] p-3 rounded-xl border border-[#E8E3D8] flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-12 h-12 rounded-lg bg-[#F4F1EA] overflow-hidden flex items-center justify-center shrink-0">
+                      {item.image ? (
+                        <SmartImage
+                          src={assetUrl(item.image)}
+                          alt={item.title}
+                          loading="lazy"
+                          decoding="async"
+                          width={96}
+                          height={96}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <CategoryVisual category={item.category} className="w-6 h-6" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs sm:text-sm font-bold text-[#111111] block truncate">
+                        {item.title}
+                      </span>
+                      <p className="text-[11px] text-[#6B6560]">
+                        {item.color} · Qty {item.quantity}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-[#111111] shrink-0">
+                    ₹{item.price * item.quantity}
                   </span>
-                  <span className="font-semibold">₹{item.price * item.quantity}</span>
                 </div>
               ))}
             </div>
@@ -360,12 +668,21 @@ export default function CheckoutPage() {
                 <button
                   type="button"
                   onClick={handleApplyCoupon}
-                  className="px-4 py-2 bg-[#111111] text-[#F8F6F0] text-xs font-semibold uppercase rounded"
+                  disabled={applyingCoupon}
+                  className="px-4 py-2 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-95 disabled:opacity-60 text-xs font-semibold uppercase rounded transition-all"
                 >
-                  Apply
+                  {applyingCoupon ? 'Applying...' : 'Apply'}
                 </button>
               </div>
-              {couponFeedback && <p className="text-[11px] text-[#A68758]">{couponFeedback}</p>}
+              {couponFeedback && (
+                <p
+                  className={`text-[11px] font-medium ${
+                    couponValid ? 'text-emerald-700' : 'text-red-600'
+                  }`}
+                >
+                  {couponFeedback}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5 text-xs text-[#6B6560] border-t border-[#E8E3D8] pt-3">
@@ -394,13 +711,36 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50"
+              className="hidden md:block w-full py-3.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50"
             >
-              {submitting ? 'Processing...' : `Pay ₹${total} (Test Mode)`}
+              {payLabel}
             </button>
           </div>
         </div>
       </form>
+
+      {/* Mobile Fixed Checkout Bar (phones <768px; hides while typing in inputs, unhides on blur) */}
+      <div
+        data-testid="mobile-checkout-bar"
+        className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8E3D8] px-4 py-3 shadow-[0_-4px_20px_rgba(17,17,17,0.08)] transition-transform duration-200 ${
+          isInputFocused ? 'translate-y-full pointer-events-none' : 'translate-y-0'
+        }`}
+      >
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div className="shrink-0 leading-tight">
+            <p className="text-[10px] uppercase tracking-wider text-[#6B6560]">Total Payable</p>
+            <p className="text-base font-bold text-[#111111]">₹{total}</p>
+          </div>
+          <button
+            type="submit"
+            form="checkout-form"
+            disabled={submitting}
+            className="shrink-0 py-3 px-6 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] rounded text-xs font-bold uppercase tracking-widest whitespace-nowrap transition-colors disabled:opacity-50"
+          >
+            {payLabel}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

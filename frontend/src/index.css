@@ -32,3 +32,12 @@
 .animate-page-enter {
   animation: pageFadeIn 150ms ease-out both;
 }
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

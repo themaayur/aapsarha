@@ -48,7 +48,8 @@ export const useCartStore = create(
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
 
-      addItem: (product, quantity = 1, color) => {
+      addItem: (product, quantity = 1, color, options = {}) => {
+        const { openDrawer = true } = options || {};
         const selectedColor = color || product.colors?.[0] || '18K Yellow Gold';
         const items = [...get().items];
         const idx = items.findIndex(
@@ -70,7 +71,7 @@ export const useCartStore = create(
             quantity
           });
         }
-        set({ items, isOpen: true });
+        set({ items, isOpen: openDrawer ? true : get().isOpen });
       },
 
       updateQuantity: (id, color, quantity) => {
