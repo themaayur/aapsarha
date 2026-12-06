@@ -112,6 +112,7 @@ class MockOrder {
     public function save() {}
     public function get_id() { return $this->id; }
     public function get_order_number() { return (string) $this->id; }
+    public function get_order_key() { return 'wc_order_testkey9001'; }
     public function get_status() { return $this->status; }
     public function get_payment_method() { return $this->payment_method; }
     public function get_checkout_payment_url() { return 'https://api.aapsarha.com/checkout/order-pay/9001/'; }
@@ -121,6 +122,7 @@ class MockOrder {
         return max(0, $sub - $this->discount) + $this->shipping;
     }
     public function get_items() { return []; }
+    public function get_billing_phone() { return $this->billing['phone'] ?? '9876543210'; }
     public function get_billing_first_name() { return $this->billing['first_name'] ?? 'Aditi'; }
     public function get_billing_last_name() { return $this->billing['last_name'] ?? ''; }
     public function get_billing_city() { return $this->billing['city'] ?? 'Pune'; }
@@ -143,7 +145,9 @@ function get_option($k, $default = false) { return $GLOBALS['__options'][$k] ?? 
 function update_option($k, $v) { $GLOBALS['__options'][$k] = $v; return true; }
 function get_transient($k) { return $GLOBALS['__transients'][$k] ?? false; }
 function set_transient($k, $v) { $GLOBALS['__transients'][$k] = $v; }
-function wp_mail($to, $sub, $body) { $GLOBALS['__mails'][] = [$to, $sub, $body]; }
+function delete_transient($k) { unset($GLOBALS['__transients'][$k]); return true; }
+function home_url() { return $GLOBALS['__home_url'] ?? 'https://aapsarha.com'; }
+function wp_mail($to, $sub, $body) { $GLOBALS['__mails'][] = [$to, $sub, $body]; return true; }
 function wp_get_post_terms() { return ['Necklace']; }
 function wp_get_attachment_image_url() { return 'https://api.aapsarha.com/img.png'; }
 function get_terms() { return [(object) ['name' => 'Necklace', 'slug' => 'necklace', 'count' => 51]]; }
@@ -225,17 +229,113 @@ assert_true($ig->data['configured'] === false && empty($ig->data['items']), 'ins
 // 8. Website visibility filter hides ₹0 and _show_on_website=no
 assert_true(aapsarha_is_product_visible_on_website(new MockProduct(['id' => 1, 'slug' => 'x', 'title' => 'Free', 'sku' => 'X', 'price' => 0, 'regularPrice' => 0, 'description' => '', 'stockStatus' => 'instock'])) === false, 'hides zero-price products');
 
-// 9. Customer orders validation & Razorpay webhook signature check
+// 9. Email OTP auth (send, cooldown, wrong OTP, verify + phone-email lock), profile sync, IDOR protection, orderKey, legacy cleanup & rate limit
 if (!function_exists('wc_get_orders')) {
     function wc_get_orders($args = []) { return []; }
 }
-$bad_phone = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '123']));
+$unauth_orders = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210']));
+assert_true(is_wp_error($unauth_orders) && $unauth_orders->code === 'unauthorized', 'blocks unauthenticated customer orders');
+
+$otp_send_res = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'fullName' => 'Aditi Kulkarni',
+    'phone'    => '9876543210',
+    'email'    => 'aditi@example.com',
+]));
+assert_true($otp_send_res->data['sent'] === true, 'sends 6-digit OTP to email');
+$last_mail = end($GLOBALS['__mails']);
+preg_match('/Verification Code:\s*(\d{6})/', $last_mail[1], $m);
+$otp_code = $m[1] ?? '';
+assert_true(strlen($otp_code) === 6, 'emails 6-digit OTP code');
+
+$cooldown_err = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'fullName' => 'Aditi Kulkarni',
+    'phone'    => '9876543210',
+    'email'    => 'aditi@example.com',
+]));
+assert_true(is_wp_error($cooldown_err) && $cooldown_err->code === 'otp_cooldown', 'enforces 60s OTP resend cooldown');
+
+$wrong_otp = aapsarha_rest_customer_otp_verify(new WP_REST_Request([], [
+    'phone' => '9876543210',
+    'email' => 'aditi@example.com',
+    'otp'   => '000000',
+]));
+assert_true(is_wp_error($wrong_otp) && $wrong_otp->code === 'invalid_otp', 'rejects incorrect OTP');
+
+$verify_res = aapsarha_rest_customer_otp_verify(new WP_REST_Request([], [
+    'fullName' => 'Aditi Kulkarni',
+    'phone'    => '9876543210',
+    'email'    => 'aditi@example.com',
+    'otp'      => $otp_code,
+]));
+assert_true(!empty($verify_res->data['token']) && $verify_res->data['user']['emailVerified'] === true, 'verifies OTP and issues signed session token');
+$token = $verify_res->data['token'];
+
+$mismatch_email = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'phone' => '9876543210',
+    'email' => 'other@example.com',
+]));
+assert_true(is_wp_error($mismatch_email) && $mismatch_email->code === 'email_mismatch', 'blocks hijacking phone with a different email');
+
+$prof_unauth = aapsarha_rest_customer_profile(new WP_REST_Request([], ['address' => 'Baner']));
+assert_true(is_wp_error($prof_unauth) && $prof_unauth->code === 'unauthorized', 'blocks unauthenticated profile update');
+$prof_ok = aapsarha_rest_customer_profile(new WP_REST_Request([], ['address' => 'Baner Road', 'pincode' => '411045'], '', ['Authorization' => 'Bearer ' . $token]));
+assert_true($prof_ok->data['user']['address'] === 'Baner Road', 'updates authenticated customer profile');
+
+$cross_user = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9999999999'], [], '', ['Authorization' => 'Bearer ' . $token]));
+assert_true(is_wp_error($cross_user) && $cross_user->code === 'forbidden', 'blocks accessing another phone orders');
+
+$bad_phone = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '123'], [], '', ['Authorization' => 'Bearer ' . $token]));
 assert_true(is_wp_error($bad_phone), 'rejects invalid phone on customer orders');
-$ok_orders = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210']));
-assert_true(is_array($ok_orders->data['orders']), 'returns orders array for valid phone');
+$ok_orders = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210'], [], '', ['Authorization' => 'Bearer ' . $token]));
+assert_true(is_array($ok_orders->data['orders']), 'returns orders array for authenticated owner');
+
+$no_key_order = aapsarha_rest_get_order(new WP_REST_Request(['order_id' => '9001']));
+assert_true(is_wp_error($no_key_order) && $no_key_order->code === 'forbidden', 'blocks unauthenticated order lookup without orderKey');
+$key_order = aapsarha_rest_get_order(new WP_REST_Request(['order_id' => '9001', 'orderKey' => 'wc_order_testkey9001']));
+assert_true($key_order->data['order']['orderId'] === '9001', 'allows order lookup with valid orderKey');
+
+$phonepe_err = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi', 'phone' => '9876543210', 'address' => 'Baner', 'pincode' => '411045'],
+    'items' => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'phonepe',
+]));
+assert_true(is_wp_error($phonepe_err) && $phonepe_err->code === 'invalid_payment', 'rejects removed phonepe payment method');
+
+$GLOBALS['__options']['aapsarha_cod_enabled'] = '0';
+$cod_off_err = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi', 'phone' => '9876543210', 'address' => 'Baner', 'pincode' => '411045'],
+    'items' => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+]));
+assert_true(is_wp_error($cod_off_err) && $cod_off_err->code === 'cod_disabled', 'enforces server-side COD disabled setting');
+$GLOBALS['__options']['aapsarha_cod_enabled'] = '1';
+
+for ($i = 0; $i < 10; $i++) {
+    aapsarha_check_rate_limit('test_rl_bucket', 10, 300);
+}
+$rl_blocked = aapsarha_check_rate_limit('test_rl_bucket', 10, 300);
+assert_true(is_wp_error($rl_blocked) && $rl_blocked->code === 'rate_limited', 'enforces transient rate limiting');
 
 $GLOBALS['__options']['aapsarha_razorpay_webhook_secret'] = 'whsec_test';
 $bad_wh = aapsarha_rest_razorpay_webhook(new WP_REST_Request([], [], '{"event":"payment.captured"}', ['x-razorpay-signature' => 'invalid']));
 assert_true(is_wp_error($bad_wh) && $bad_wh->code === 'invalid_signature', 'rejects invalid razorpay webhook signature');
 
-echo "ALL 13 PHP PLUGIN TESTS PASSED\n";
+$dummy_prod = aapsarha_rest_customer_otp_verify(new WP_REST_Request([], [
+    'phone' => '9876543210',
+    'email' => 'test@aapsarha.local',
+    'otp'   => '123456',
+]));
+assert_true(is_wp_error($dummy_prod), 'blocks dummy OTP in production environment');
+
+$GLOBALS['__home_url'] = 'http://aapsarha.local';
+unset($GLOBALS['__options']['aapsarha_customer_accounts']);
+$dummy_local = aapsarha_rest_customer_otp_verify(new WP_REST_Request([], [
+    'fullName' => 'Aditi Kulkarni',
+    'phone'    => '9876543210',
+    'email'    => 'test@aapsarha.local',
+    'otp'      => '123456',
+]));
+assert_true(!empty($dummy_local->data['token']), 'allows local-only dummy credentials on .local');
+$GLOBALS['__home_url'] = 'https://aapsarha.com';
+
+echo "ALL 26 PHP PLUGIN TESTS PASSED\n";

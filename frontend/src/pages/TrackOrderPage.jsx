@@ -1,33 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { useAuthStore } from '../store/useAuthStore';
 
 export default function TrackOrderPage() {
   const [searchParams] = useSearchParams();
+  const token = useAuthStore((s) => s.token);
   const [orderId, setOrderId] = useState(searchParams.get('orderId') || '');
+  const [orderKey, setOrderKey] = useState(searchParams.get('orderKey') || '');
   const [order, setOrder] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const lookup = async (id) => {
+  const lookup = useCallback(async (id, key = orderKey) => {
     if (!id.trim()) return;
     setLoading(true);
     setError('');
     setOrder(null);
     try {
-      const res = await api.getOrder(id.trim());
+      const res = await api.getOrder(id.trim(), { orderKey: key.trim(), token: token || '' });
       setOrder(res.order);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [orderKey, token]);
 
   useEffect(() => {
     const initial = searchParams.get('orderId');
-    if (initial) lookup(initial);
-  }, [searchParams]);
+    const initialKey = searchParams.get('orderKey') || '';
+    if (initial) lookup(initial, initialKey);
+  }, [searchParams, lookup]);
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-12 space-y-6">
@@ -41,17 +45,26 @@ export default function TrackOrderPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          lookup(orderId);
+          lookup(orderId, orderKey);
         }}
-        className="flex gap-2"
+        className="flex flex-col sm:flex-row gap-2"
       >
         <input
           type="text"
           value={orderId}
           onChange={(e) => setOrderId(e.target.value)}
-          placeholder="Enter Order ID (e.g. AAP-202601)"
+          placeholder="Order ID (e.g. AAP-202601)"
           className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
         />
+        {!token && (
+          <input
+            type="text"
+            value={orderKey}
+            onChange={(e) => setOrderKey(e.target.value)}
+            placeholder="Order Key (from receipt)"
+            className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+          />
+        )}
         <button
           type="submit"
           disabled={loading}

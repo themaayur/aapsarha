@@ -383,9 +383,18 @@ describe('Aapsarha Storefront & Cart Logic', () => {
 
     await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
     await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
-    await user.click(screen.getByRole('button', { name: /Continue to Account/i }));
+    await user.type(screen.getByLabelText(/Email Address/i), 'aditi@example.com');
+    await user.click(screen.getByRole('button', { name: /Send OTP to Email/i }));
 
-    expect(screen.getByText(/Hello, Aditi Kulkarni/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Enter 6-Digit Email OTP/i)).toBeInTheDocument();
+    });
+    await user.type(screen.getByLabelText(/Enter 6-Digit Email OTP/i), '123456');
+    await user.click(screen.getByRole('button', { name: /Verify & Sign In/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Hello, Aditi Kulkarni/i)).toBeInTheDocument();
+    });
     expect(screen.getByText('AAP-202699')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Profile & Details/i }));

@@ -14,17 +14,36 @@ define('AAPSARHA_FREE_SHIPPING_THRESHOLD', 649);
 define('AAPSARHA_FLAT_SHIPPING_FEE', 89);
 
 /**
- * Enable CORS for headless frontend requests on /wp-json/aapsarha/v1/*
+ * Enable CORS and security headers for headless frontend requests on /wp-json/aapsarha/v1/*
  */
 add_action('rest_api_init', function () {
     add_filter('rest_pre_serve_request', function ($served, $result, $request) {
         $route = $request->get_route();
         if (strpos($route, '/aapsarha/v1/') === 0) {
             $opt_origin = function_exists('get_option') ? trim((string) get_option('aapsarha_frontend_origin', '*')) : '*';
-            $origin = defined('AAPSARHA_FRONTEND_ORIGIN') ? AAPSARHA_FRONTEND_ORIGIN : ($opt_origin ?: '*');
-            header('Access-Control-Allow-Origin: ' . $origin);
+            $configured = defined('AAPSARHA_FRONTEND_ORIGIN') ? AAPSARHA_FRONTEND_ORIGIN : ($opt_origin ?: '*');
+            $req_origin = isset($_SERVER['HTTP_ORIGIN']) ? trim((string) $_SERVER['HTTP_ORIGIN']) : '';
+
+            if ($configured === '*') {
+                header('Access-Control-Allow-Origin: *');
+            } else {
+                $allowed = array_filter(array_map('trim', explode(',', $configured)));
+                if ($req_origin && in_array($req_origin, $allowed, true)) {
+                    header('Access-Control-Allow-Origin: ' . $req_origin);
+                    header('Vary: Origin');
+                } elseif (!empty($allowed)) {
+                    header('Access-Control-Allow-Origin: ' . $allowed[0]);
+                    header('Vary: Origin');
+                }
+            }
+
             header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-            header('Access-Control-Allow-Headers: Content-Type, Authorization');
+            header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Aapsarha-Token');
+            header('X-Content-Type-Options: nosniff');
+            header('X-Frame-Options: SAMEORIGIN');
+            header('Referrer-Policy: strict-origin-when-cross-origin');
+            header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+
             if (
                 $request->get_method() === 'GET' &&
                 preg_match('#^/aapsarha/v1/(products|categories|events|instagram)#', $route)
@@ -35,6 +54,101 @@ add_action('rest_api_init', function () {
         return $served;
     }, 10, 3);
 }, 15);
+
+function aapsarha_get_client_ip() {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    return preg_replace('/[^a-fA-F0-9.:]/', '', (string) $ip) ?: '127.0.0.1';
+}
+
+function aapsarha_check_rate_limit($bucket, $limit = 10, $window_seconds = 300) {
+    if (!function_exists('get_transient') || !function_exists('set_transient')) {
+        return true;
+    }
+    $key = 'aapsarha_rl_' . md5($bucket . '|' . aapsarha_get_client_ip());
+    $entry = get_transient($key);
+    $now = time();
+    if (!is_array($entry) || ($entry['reset'] ?? 0) <= $now) {
+        set_transient($key, ['count' => 1, 'reset' => $now + $window_seconds], $window_seconds);
+        return true;
+    }
+    if ((int) ($entry['count'] ?? 0) >= $limit) {
+        return new WP_Error(
+            'rate_limited',
+            'Too many requests. Please wait a moment and try again.',
+            ['status' => 429]
+        );
+    }
+    $entry['count'] = (int) $entry['count'] + 1;
+    $ttl = max(1, (int) $entry['reset'] - $now);
+    set_transient($key, $entry, $ttl);
+    return true;
+}
+
+function aapsarha_get_auth_secret() {
+    if (defined('AAPSARHA_AUTH_SECRET') && AAPSARHA_AUTH_SECRET) {
+        return (string) AAPSARHA_AUTH_SECRET;
+    }
+    $saved = function_exists('get_option') ? (string) get_option('aapsarha_auth_secret', '') : '';
+    if ($saved !== '') {
+        return $saved;
+    }
+    $seed = function_exists('wp_salt') ? wp_salt('auth') : bin2hex(random_bytes(32));
+    if (function_exists('update_option')) {
+        update_option('aapsarha_auth_secret', $seed, false);
+    }
+    return $seed;
+}
+
+function aapsarha_issue_customer_token($phone, $ttl_seconds = 2592000) {
+    $clean = substr(preg_replace('/\D+/', '', (string) $phone), -10);
+    $payload = base64_encode(json_encode([
+        'phone' => $clean,
+        'exp'   => time() + $ttl_seconds,
+    ]));
+    $sig = hash_hmac('sha256', $payload, aapsarha_get_auth_secret());
+    return $payload . '.' . $sig;
+}
+
+function aapsarha_verify_customer_token($token) {
+    $token = trim((string) $token);
+    if (!$token || strpos($token, '.') === false) {
+        return null;
+    }
+    list($payload_b64, $sig) = explode('.', $token, 2);
+    $expected = hash_hmac('sha256', $payload_b64, aapsarha_get_auth_secret());
+    if (!hash_equals($expected, $sig)) {
+        return null;
+    }
+    $decoded = json_decode((string) base64_decode($payload_b64, true), true);
+    if (!is_array($decoded) || empty($decoded['phone']) || (int) ($decoded['exp'] ?? 0) < time()) {
+        return null;
+    }
+    return $decoded;
+}
+
+function aapsarha_extract_bearer_token(WP_REST_Request $request) {
+    $custom = trim((string) $request->get_header('x-aapsarha-token'));
+    if ($custom !== '') {
+        return $custom;
+    }
+    $auth = trim((string) $request->get_header('authorization'));
+    if (stripos($auth, 'Bearer ') === 0) {
+        return trim(substr($auth, 7));
+    }
+    return '';
+}
+
+function aapsarha_require_customer_auth(WP_REST_Request $request, $expected_phone = '') {
+    $token = aapsarha_extract_bearer_token($request);
+    $claims = aapsarha_verify_customer_token($token);
+    if (!$claims) {
+        return new WP_Error('unauthorized', 'Please sign in to access your account data.', ['status' => 401]);
+    }
+    if ($expected_phone !== '' && $claims['phone'] !== $expected_phone) {
+        return new WP_Error('forbidden', 'You can only access your own account data.', ['status' => 403]);
+    }
+    return $claims;
+}
 
 add_action('rest_api_init', function () {
     $ns = 'aapsarha/v1';
@@ -116,6 +230,24 @@ add_action('rest_api_init', function () {
         'methods'             => 'POST',
         'permission_callback' => '__return_true',
         'callback'            => 'aapsarha_rest_verify_payment',
+    ]);
+
+    register_rest_route($ns, '/customer/otp/send', [
+        'methods'             => 'POST',
+        'permission_callback' => '__return_true',
+        'callback'            => 'aapsarha_rest_customer_otp_send',
+    ]);
+
+    register_rest_route($ns, '/customer/otp/verify', [
+        'methods'             => 'POST',
+        'permission_callback' => '__return_true',
+        'callback'            => 'aapsarha_rest_customer_otp_verify',
+    ]);
+
+    register_rest_route($ns, '/customer/profile', [
+        'methods'             => 'POST',
+        'permission_callback' => '__return_true',
+        'callback'            => 'aapsarha_rest_customer_profile',
     ]);
 
     register_rest_route($ns, '/orders/by-customer', [
@@ -386,6 +518,10 @@ function aapsarha_rest_get_events() {
 }
 
 function aapsarha_rest_submit_event_inquiry(WP_REST_Request $request) {
+    $rl = aapsarha_check_rate_limit('event_inquiry', 5, 600);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $body = $request->get_json_params() ?: [];
     $name = sanitize_text_field((string) ($body['organizerName'] ?? ''));
     $phone = preg_replace('/\D+/', '', (string) ($body['phone'] ?? ''));
@@ -590,6 +726,10 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
     if (!function_exists('wc_create_order')) {
         return new WP_Error('woocommerce_missing', 'WooCommerce is not active.', ['status' => 500]);
     }
+    $rl = aapsarha_check_rate_limit('checkout_order', 10, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $body = $request->get_json_params() ?: [];
     $customer = $body['customer'] ?? [];
     $items = $body['items'] ?? [];
@@ -604,8 +744,11 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
     if (!$full_name || strlen($phone) !== 10 || !$address || !preg_match('/^\d{6}$/', $pincode)) {
         return new WP_Error('invalid_checkout', 'Full name, 10-digit phone, address, and 6-digit pincode are required.', ['status' => 400]);
     }
-    if (!in_array($payment_method, ['razorpay', 'phonepe', 'cod'], true)) {
-        return new WP_Error('invalid_payment', 'Select Razorpay, PhonePe, or Cash on Delivery.', ['status' => 400]);
+    if (!in_array($payment_method, ['razorpay', 'cod'], true)) {
+        return new WP_Error('invalid_payment', 'Select Razorpay or Cash on Delivery.', ['status' => 400]);
+    }
+    if ($payment_method === 'cod' && get_option('aapsarha_cod_enabled', '1') !== '1') {
+        return new WP_Error('cod_disabled', 'Cash on Delivery is currently disabled.', ['status' => 400]);
     }
 
     $razorpay_creds = aapsarha_get_razorpay_credentials();
@@ -659,7 +802,6 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
 
     $title_map = [
         'razorpay' => 'UPI/Card/NetBanking - Razorpay',
-        'phonepe'  => 'PhonePe Payment Solutions',
         'cod'      => 'Cash on Delivery',
     ];
     $order->set_payment_method($payment_method);
@@ -725,6 +867,7 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
         'order'           => [
             'orderId'        => (string) $order->get_order_number(),
             'wcOrderId'      => $order->get_id(),
+            'orderKey'       => method_exists($order, 'get_order_key') ? (string) $order->get_order_key() : '',
             'status'         => $order->get_status(),
             'paymentMethod'  => $payment_method,
             'paymentUrl'     => $order->get_checkout_payment_url(),
@@ -751,11 +894,33 @@ function aapsarha_rest_get_order(WP_REST_Request $request) {
     if (!function_exists('wc_get_order')) {
         return new WP_Error('woocommerce_missing', 'WooCommerce is not active.', ['status' => 500]);
     }
+    $rl = aapsarha_check_rate_limit('get_order', 20, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $id_param = sanitize_text_field((string) $request->get_param('order_id'));
     $numeric = (int) preg_replace('/\D+/', '', $id_param);
     $order = $numeric ? wc_get_order($numeric) : null;
     if (!$order) {
         return new WP_Error('not_found', 'Order not found.', ['status' => 404]);
+    }
+
+    $provided_key = sanitize_text_field((string) $request->get_param('orderKey'));
+    $expected_key = method_exists($order, 'get_order_key') ? (string) $order->get_order_key() : '';
+    $key_valid = $provided_key !== '' && $expected_key !== '' && hash_equals($expected_key, $provided_key);
+
+    $claims = aapsarha_verify_customer_token(aapsarha_extract_bearer_token($request));
+    $order_phone = method_exists($order, 'get_billing_phone')
+        ? substr(preg_replace('/\D+/', '', (string) $order->get_billing_phone()), -10)
+        : '';
+    $owner_valid = $claims && $order_phone !== '' && $claims['phone'] === $order_phone;
+
+    if (!$key_valid && !$owner_valid) {
+        return new WP_Error(
+            'forbidden',
+            'Order verification required. Provide your Order Key or sign in with the phone number used on this order.',
+            ['status' => 403]
+        );
     }
 
     $items = [];
@@ -809,6 +974,10 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
     if (!function_exists('wc_get_order')) {
         return new WP_Error('woocommerce_missing', 'WooCommerce is not active.', ['status' => 500]);
     }
+    $rl = aapsarha_check_rate_limit('verify_payment', 15, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $body = $request->get_json_params() ?: [];
     $wc_order_id = (int) ($body['wcOrderId'] ?? $body['orderId'] ?? 0);
     $rzp_order_id = sanitize_text_field((string) ($body['razorpayOrderId'] ?? ''));
@@ -849,13 +1018,242 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
     ]);
 }
 
+function aapsarha_valid_email($email) {
+    $email = strtolower(trim((string) $email));
+    if (function_exists('is_email')) {
+        return is_email($email) ? $email : '';
+    }
+    return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+}
+
+function aapsarha_rest_customer_otp_send(WP_REST_Request $request) {
+    $rl = aapsarha_check_rate_limit('customer_otp_send', 6, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
+    $body = $request->get_json_params() ?: [];
+    $phone = substr(preg_replace('/\D+/', '', (string) ($body['phone'] ?? '')), -10);
+    $email = aapsarha_valid_email($body['email'] ?? '');
+    $full_name = sanitize_text_field((string) ($body['fullName'] ?? ''));
+
+    if (strlen($phone) !== 10 || !$email) {
+        return new WP_Error('invalid_input', 'Please enter a valid 10-digit mobile number and email address.', ['status' => 400]);
+    }
+
+    // Enforce 1-to-1 phone <-> email binding for existing profiles to prevent account hijacking
+    $accounts = get_option('aapsarha_customer_accounts', []);
+    if (is_array($accounts)) {
+        if (!empty($accounts[$phone]['email']) && strtolower($accounts[$phone]['email']) !== $email) {
+            return new WP_Error(
+                'email_mismatch',
+                'This mobile number is already linked to a different email address. Please use your registered email.',
+                ['status' => 403]
+            );
+        }
+        foreach ($accounts as $acc_phone => $acc) {
+            if ((string) $acc_phone !== $phone && !empty($acc['email']) && strtolower($acc['email']) === $email) {
+                return new WP_Error(
+                    'phone_mismatch',
+                    'This email address is already linked to a different mobile number.',
+                    ['status' => 403]
+                );
+            }
+        }
+    }
+
+    $otp_key = 'aapsarha_otp_' . md5($phone . '|' . $email);
+    $existing = function_exists('get_transient') ? get_transient($otp_key) : false;
+    $now = time();
+    if (is_array($existing) && ($existing['sentAt'] ?? 0) + 60 > $now) {
+        $wait = (($existing['sentAt'] ?? 0) + 60) - $now;
+        return new WP_Error('otp_cooldown', "Please wait {$wait} seconds before requesting another OTP.", ['status' => 429]);
+    }
+
+    $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $otp_hash = hash_hmac('sha256', $otp . '|' . $phone . '|' . $email, aapsarha_get_auth_secret());
+
+    if (function_exists('set_transient')) {
+        set_transient($otp_key, [
+            'hash'     => $otp_hash,
+            'attempts' => 0,
+            'sentAt'   => $now,
+            'fullName' => $full_name,
+        ], 600);
+    }
+
+    $greet = $full_name ? "Hi {$full_name}," : 'Hi there,';
+    $sent = true;
+    if (function_exists('wp_mail')) {
+        $sent = wp_mail(
+            $email,
+            'Your Aapsarha Verification Code: ' . $otp,
+            "{$greet}\n\nYour one-time verification code for Aapsarha is: {$otp}\n\nThis code is valid for 10 minutes and links your mobile number ({$phone}) with this email. Do not share this code with anyone.\n\n— Team Aapsarha"
+        );
+    }
+
+    if ($sent === false) {
+        return new WP_Error('mail_failed', 'Could not send OTP email right now. Please try again shortly.', ['status' => 500]);
+    }
+
+    return rest_ensure_response([
+        'sent'      => true,
+        'expiresIn' => 600,
+        'message'   => 'A 6-digit verification code has been sent to ' . $email . '.',
+    ]);
+}
+
+function aapsarha_is_local_env() {
+    if (!function_exists('home_url')) {
+        return false;
+    }
+    $host = strtolower((string) parse_url((string) home_url(), PHP_URL_HOST));
+    return $host === 'localhost' || $host === '127.0.0.1' || substr($host, -6) === '.local';
+}
+
+function aapsarha_rest_customer_otp_verify(WP_REST_Request $request) {
+    $rl = aapsarha_check_rate_limit('customer_otp_verify', 10, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
+    $body = $request->get_json_params() ?: [];
+    $phone = substr(preg_replace('/\D+/', '', (string) ($body['phone'] ?? '')), -10);
+    $email = aapsarha_valid_email($body['email'] ?? '');
+    $otp = preg_replace('/\D+/', '', (string) ($body['otp'] ?? ''));
+    $full_name = sanitize_text_field((string) ($body['fullName'] ?? ''));
+
+    if (strlen($phone) !== 10 || !$email || strlen($otp) !== 6) {
+        return new WP_Error('invalid_otp_input', 'Mobile number, email, and 6-digit OTP are required.', ['status' => 400]);
+    }
+
+    $is_local_dummy = aapsarha_is_local_env()
+        && $phone === '9876543210'
+        && $email === 'test@aapsarha.local'
+        && $otp === '123456';
+
+    $otp_key = 'aapsarha_otp_' . md5($phone . '|' . $email);
+    $record = function_exists('get_transient') ? get_transient($otp_key) : false;
+
+    if (!$is_local_dummy) {
+        if (!is_array($record) || empty($record['hash'])) {
+            return new WP_Error('otp_expired', 'OTP expired or not requested. Please request a new code.', ['status' => 400]);
+        }
+
+        if ((int) ($record['attempts'] ?? 0) >= 5) {
+            if (function_exists('delete_transient')) {
+                delete_transient($otp_key);
+            }
+            return new WP_Error('otp_locked', 'Too many incorrect attempts. Please request a new OTP.', ['status' => 429]);
+        }
+
+        $expected_hash = hash_hmac('sha256', $otp . '|' . $phone . '|' . $email, aapsarha_get_auth_secret());
+        if (!hash_equals($record['hash'], $expected_hash)) {
+            $record['attempts'] = (int) ($record['attempts'] ?? 0) + 1;
+            if (function_exists('set_transient')) {
+                set_transient($otp_key, $record, 600);
+            }
+            $left = max(0, 5 - $record['attempts']);
+            return new WP_Error('invalid_otp', "Invalid OTP code. {$left} attempt(s) remaining.", ['status' => 401]);
+        }
+    }
+
+    if (function_exists('delete_transient')) {
+        delete_transient($otp_key);
+    }
+
+    $accounts = get_option('aapsarha_customer_accounts', []);
+    if (!is_array($accounts)) {
+        $accounts = [];
+    }
+
+    $existing = $accounts[$phone] ?? [];
+    $resolved_name = $full_name ?: ($record['fullName'] ?? '') ?: ($existing['fullName'] ?? 'Aapsarha Guest');
+    $acc = [
+        'phone'         => $phone,
+        'email'         => $email,
+        'fullName'      => $resolved_name,
+        'address'       => $existing['address'] ?? '',
+        'city'          => $existing['city'] ?? 'Pune',
+        'state'         => $existing['state'] ?? 'Maharashtra',
+        'pincode'       => $existing['pincode'] ?? '',
+        'emailVerified' => true,
+        'createdAt'     => $existing['createdAt'] ?? gmdate('c'),
+        'lastLoginAt'   => gmdate('c'),
+    ];
+    $accounts[$phone] = $acc;
+    update_option('aapsarha_customer_accounts', $accounts, false);
+
+    return rest_ensure_response([
+        'token' => aapsarha_issue_customer_token($phone),
+        'user'  => [
+            'phone'         => $acc['phone'],
+            'email'         => $acc['email'],
+            'fullName'      => $acc['fullName'],
+            'address'       => $acc['address'],
+            'city'          => $acc['city'],
+            'state'         => $acc['state'],
+            'pincode'       => $acc['pincode'],
+            'emailVerified' => true,
+        ],
+    ]);
+}
+
+function aapsarha_rest_customer_profile(WP_REST_Request $request) {
+    $rl = aapsarha_check_rate_limit('customer_profile', 20, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
+    $auth = aapsarha_require_customer_auth($request);
+    if (is_wp_error($auth)) {
+        return $auth;
+    }
+    $phone = $auth['phone'];
+    $body = $request->get_json_params() ?: [];
+
+    $accounts = get_option('aapsarha_customer_accounts', []);
+    if (!is_array($accounts)) {
+        $accounts = [];
+    }
+    $existing = $accounts[$phone] ?? ['phone' => $phone, 'createdAt' => gmdate('c')];
+
+    $acc = array_merge($existing, [
+        'phone'    => $phone,
+        'fullName' => sanitize_text_field((string) ($body['fullName'] ?? $existing['fullName'] ?? 'Aapsarha Guest')),
+        'address'  => sanitize_text_field((string) ($body['address'] ?? $existing['address'] ?? '')),
+        'city'     => sanitize_text_field((string) ($body['city'] ?? $existing['city'] ?? 'Pune')),
+        'state'    => sanitize_text_field((string) ($body['state'] ?? $existing['state'] ?? 'Maharashtra')),
+        'pincode'  => sanitize_text_field((string) ($body['pincode'] ?? $existing['pincode'] ?? '')),
+    ]);
+    $accounts[$phone] = $acc;
+    update_option('aapsarha_customer_accounts', $accounts, false);
+
+    return rest_ensure_response([
+        'user' => [
+            'phone'    => $acc['phone'],
+            'email'    => $acc['email'] ?? '',
+            'fullName' => $acc['fullName'],
+            'address'  => $acc['address'],
+            'city'     => $acc['city'],
+            'state'    => $acc['state'],
+            'pincode'  => $acc['pincode'],
+        ],
+    ]);
+}
+
 function aapsarha_rest_get_customer_orders(WP_REST_Request $request) {
     if (!function_exists('wc_get_orders')) {
         return new WP_Error('woocommerce_missing', 'WooCommerce is not active.', ['status' => 500]);
     }
+    $rl = aapsarha_check_rate_limit('customer_orders', 30, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $phone = substr(preg_replace('/\D+/', '', (string) $request->get_param('phone')), -10);
     if (strlen($phone) !== 10) {
         return new WP_Error('invalid_phone', 'A valid 10-digit phone number is required.', ['status' => 400]);
+    }
+    $auth = aapsarha_require_customer_auth($request, $phone);
+    if (is_wp_error($auth)) {
+        return $auth;
     }
 
     $all_orders = wc_get_orders([
@@ -895,6 +1293,10 @@ function aapsarha_rest_get_customer_orders(WP_REST_Request $request) {
 }
 
 function aapsarha_rest_customer_wishlist(WP_REST_Request $request) {
+    $rl = aapsarha_check_rate_limit('customer_wishlist', 30, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $method = $request->get_method();
     $body = $request->get_json_params() ?: [];
     $raw_phone = $method === 'POST' ? ($body['phone'] ?? '') : $request->get_param('phone');
@@ -902,6 +1304,10 @@ function aapsarha_rest_customer_wishlist(WP_REST_Request $request) {
 
     if (strlen($phone) !== 10) {
         return new WP_Error('invalid_phone', 'A valid 10-digit phone number is required.', ['status' => 400]);
+    }
+    $auth = aapsarha_require_customer_auth($request, $phone);
+    if (is_wp_error($auth)) {
+        return $auth;
     }
 
     $all = get_option('aapsarha_customer_wishlists', []);
@@ -1063,6 +1469,12 @@ function aapsarha_render_settings_page() {
         <p>Manage payment gateway credentials and Instagram integration for the headless React storefront.</p>
         <?php if ($notice) : ?>
             <div class="notice notice-success is-dismissible"><p><?php echo esc_html($notice); ?></p></div>
+        <?php endif; ?>
+        <?php if ($frontend_origin === '*') : ?>
+            <div class="notice notice-warning"><p><strong>Security Notice:</strong> Allowed Frontend Origin is currently set to <code>*</code>. Set it to your live storefront domain (e.g. <code>https://aapsarha.com</code>) before launching.</p></div>
+        <?php endif; ?>
+        <?php if (defined('WP_DEBUG') && WP_DEBUG) : ?>
+            <div class="notice notice-warning"><p><strong>Security Notice:</strong> <code>WP_DEBUG</code> is enabled. Set <code>WP_DEBUG</code> to <code>false</code> in <code>wp-config.php</code> in production.</p></div>
         <?php endif; ?>
         <form method="post">
             <?php wp_nonce_field('aapsarha_save_settings'); ?>

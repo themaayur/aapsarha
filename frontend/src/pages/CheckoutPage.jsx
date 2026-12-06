@@ -172,7 +172,7 @@ export default function CheckoutPage() {
           )}
           <div className="pt-4 flex justify-center gap-3">
             <Link
-              to={`/track-order?orderId=${encodeURIComponent(confirmedOrder.orderId)}`}
+              to={`/track-order?orderId=${encodeURIComponent(confirmedOrder.orderId)}${confirmedOrder.orderKey ? `&orderKey=${encodeURIComponent(confirmedOrder.orderKey)}` : ''}`}
               className="px-6 py-3 bg-[#111111] text-[#F8F6F0] text-xs font-bold uppercase tracking-wider rounded"
             >
               Track Order

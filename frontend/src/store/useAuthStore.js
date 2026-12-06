@@ -19,21 +19,23 @@ export const useAuthStore = create(
   persist(
     (set, get) => ({
       user: null,
+      token: null,
       orders: [],
       wishlist: [],
 
-      login: ({ fullName, phone, email }) => {
+      login: ({ fullName, phone, email, address, city, state, pincode, token }) => {
         const cleanPhone = String(phone || '').replace(/\D+/g, '').slice(-10);
         const existing = get().user;
         set({
+          token: token || get().token || null,
           user: {
             fullName: (fullName || existing?.fullName || 'Aapsarha Guest').trim(),
             phone: cleanPhone || existing?.phone || '',
             email: (email || existing?.email || '').trim(),
-            address: existing?.address || '',
-            city: existing?.city || 'Pune',
-            state: existing?.state || 'Maharashtra',
-            pincode: existing?.pincode || ''
+            address: address ?? existing?.address ?? '',
+            city: city ?? existing?.city ?? 'Pune',
+            state: state ?? existing?.state ?? 'Maharashtra',
+            pincode: pincode ?? existing?.pincode ?? ''
           }
         });
       },
@@ -41,7 +43,12 @@ export const useAuthStore = create(
       updateProfile: (updates) => {
         const current = get().user;
         if (!current) return;
-        set({ user: { ...current, ...updates } });
+        const nextUser = { ...current, ...updates };
+        set({ user: nextUser });
+        const token = get().token;
+        if (token && import.meta.env.MODE !== 'test' && typeof api.saveCustomerProfile === 'function') {
+          api.saveCustomerProfile(nextUser, token).catch(() => {});
+        }
       },
 
       addOrder: (order) => {
@@ -89,8 +96,9 @@ export const useAuthStore = create(
             ];
         set({ wishlist: nextList });
         const phone = get().user?.phone;
-        if (phone && import.meta.env.MODE !== 'test' && typeof api.saveCustomerWishlist === 'function') {
-          api.saveCustomerWishlist(phone, nextList).catch(() => {});
+        const token = get().token;
+        if (phone && token && import.meta.env.MODE !== 'test' && typeof api.saveCustomerWishlist === 'function') {
+          api.saveCustomerWishlist(phone, nextList, token).catch(() => {});
         }
       },
 
@@ -106,7 +114,7 @@ export const useAuthStore = create(
         set({ wishlist: Array.from(byId.values()) });
       },
 
-      logout: () => set({ user: null })
+      logout: () => set({ user: null, token: null })
     }),
     {
       name: 'aapsarha-auth-storage',

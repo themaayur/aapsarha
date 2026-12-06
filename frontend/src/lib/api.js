@@ -268,24 +268,73 @@ export const api = {
     ),
   verifyPayment: (payload) =>
     request('/orders/verify-payment', { method: 'POST', body: JSON.stringify(payload) }),
-  getCustomerOrders: (phone) =>
+  sendCustomerOtp: (payload) =>
     withStaticFallback(
-      () => request(`/orders/by-customer?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`),
+      () => request('/customer/otp/send', { method: 'POST', body: JSON.stringify(payload) }),
+      async () => ({
+        sent: true,
+        expiresIn: 600,
+        demoMode: true,
+        message: `Demo mode: enter any 6-digit OTP (e.g. 123456) for ${payload?.email || 'your email'}.`
+      })
+    ),
+  verifyCustomerOtp: (payload) =>
+    withStaticFallback(
+      () => request('/customer/otp/verify', { method: 'POST', body: JSON.stringify(payload) }),
+      async () => ({
+        token: 'static-demo-token',
+        user: {
+          fullName: payload?.fullName || 'Aapsarha Guest',
+          phone: String(payload?.phone || '').replace(/\D+/g, '').slice(-10),
+          email: payload?.email || '',
+          emailVerified: true
+        }
+      })
+    ),
+  saveCustomerProfile: (payload, token = '') =>
+    withStaticFallback(
+      () =>
+        request('/customer/profile', {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: JSON.stringify(payload)
+        }),
+      async () => ({ user: payload })
+    ),
+  getCustomerOrders: (phone, token = '') =>
+    withStaticFallback(
+      () =>
+        request(`/orders/by-customer?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }),
       async () => ({ orders: Array.from(staticOrders.values()).filter((o) => !phone || String(o.customer?.phone || '').endsWith(String(phone).replace(/\D+/g, '').slice(-10))) })
     ),
-  getCustomerWishlist: (phone) =>
+  getCustomerWishlist: (phone, token = '') =>
     withStaticFallback(
-      () => request(`/customer/wishlist?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`),
+      () =>
+        request(`/customer/wishlist?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }),
       async () => ({ wishlist: [] })
     ),
-  saveCustomerWishlist: (phone, wishlist) =>
+  saveCustomerWishlist: (phone, wishlist, token = '') =>
     withStaticFallback(
-      () => request('/customer/wishlist', { method: 'POST', body: JSON.stringify({ phone, wishlist }) }),
+      () =>
+        request('/customer/wishlist', {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: JSON.stringify({ phone, wishlist })
+        }),
       async () => ({ wishlist })
     ),
-  getOrder: (orderId) =>
+  getOrder: (orderId, { orderKey = '', token = '' } = {}) =>
     withStaticFallback(
-      () => request(`/orders/${encodeURIComponent(orderId)}`),
+      () => {
+        const qs = orderKey ? `?orderKey=${encodeURIComponent(orderKey)}` : '';
+        return request(`/orders/${encodeURIComponent(orderId)}${qs}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+      },
       async () => {
         const order = staticOrders.get(orderId);
         if (!order) throw new Error('Order not found in this browser session.');
