@@ -1,14 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Menu, X, User } from 'lucide-react';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { assetUrl } from '../lib/api';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const searchInputRef = useRef(null);
   const navigate = useNavigate();
+
+  useBodyScrollLock(searchOpen || mobileOpen);
+
+  useEffect(() => {
+    if (searchOpen) {
+      const id = requestAnimationFrame(() => searchInputRef.current?.focus());
+      return () => cancelAnimationFrame(id);
+    }
+  }, [searchOpen]);
+
+  const toggleSearch = () => {
+    setSearchOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setTimeout(() => searchInputRef.current?.focus(), 0);
+      }
+      return next;
+    });
+  };
 
   const items = useCartStore((s) => s.items);
   const openCart = useCartStore((s) => s.openCart);
@@ -30,6 +51,14 @@ export default function Navbar() {
 
   return (
     <>
+      {searchOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setSearchOpen(false)}
+          className="fixed inset-0 z-30 bg-black/75 backdrop-blur-xs transition-opacity duration-200"
+        />
+      )}
+
       <header className="sticky top-0 z-40 bg-[#F8F6F0]/95 backdrop-blur-md border-b border-[#E8E3D8]">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-1 justify-self-start min-w-0">
@@ -44,7 +73,7 @@ export default function Navbar() {
             <button
               type="button"
               aria-label="Search Catalog"
-              onClick={() => setSearchOpen((v) => !v)}
+              onClick={toggleSearch}
               className="xl:hidden p-2 rounded-lg text-[#111111] hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
             >
               <Search className="w-5 h-5" strokeWidth={1.6} />
@@ -81,7 +110,7 @@ export default function Navbar() {
             <button
               type="button"
               aria-label="Search Catalog"
-              onClick={() => setSearchOpen((v) => !v)}
+              onClick={toggleSearch}
               className="hidden xl:inline-flex p-2 rounded-lg hover:bg-[#EDE9DF] active:bg-[#E2DDD2] active:scale-95 transition-all"
             >
               <Search className="w-5 h-5" strokeWidth={1.6} />
@@ -116,6 +145,8 @@ export default function Navbar() {
           <div className="border-t border-[#E8E3D8] bg-white px-4 py-3 animate-page-enter">
             <form onSubmit={handleSearch} className="max-w-2xl mx-auto flex gap-2">
               <input
+                ref={searchInputRef}
+                autoFocus
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

@@ -134,11 +134,22 @@ export default function HomePage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-            {featured.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+              {featured.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+            <div className="pt-8 text-center">
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-2 px-8 py-3.5 rounded-lg bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] text-xs font-bold uppercase tracking-widest transition-all"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </>
         )}
       </section>
 

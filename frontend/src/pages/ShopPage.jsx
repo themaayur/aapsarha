@@ -24,6 +24,13 @@ const PRICE_RANGES = [
   { value: '800-plus', label: '₹800+', min: 800, max: Infinity }
 ];
 
+const FINISH_KEYWORDS = ['gold', 'silver', 'rose gold', 'brass', 'platinum', 'rhodium'];
+
+function isFinishValue(val = '') {
+  const lower = String(val).trim().toLowerCase();
+  return FINISH_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
 export default function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('category') || 'All';
@@ -35,6 +42,7 @@ export default function ShopPage() {
   const [search, setSearch] = useState(initialSearch);
   const [sort, setSort] = useState('');
   const [priceRange, setPriceRange] = useState('');
+  const [selectedFinish, setSelectedFinish] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedMaterial, setSelectedMaterial] = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -97,16 +105,21 @@ export default function ShopPage() {
     };
   }, [isTestMode, allProducts.length, category, search, sort, inStockOnly]);
 
-  const { availableColors, availableMaterials } = useMemo(() => {
+  const { availableFinishes, availableColors, availableMaterials } = useMemo(() => {
+    const finishSet = new Set();
     const colorSet = new Set();
     const materialSet = new Set();
     for (const p of allProducts) {
+      if (p.finish) finishSet.add(p.finish);
       for (const c of p.colors || []) {
-        if (c && c.toLowerCase() !== 'default') colorSet.add(c);
+        if (!c || c.toLowerCase() === 'default') continue;
+        if (isFinishValue(c)) finishSet.add(c);
+        else colorSet.add(c);
       }
       if (p.material) materialSet.add(p.material);
     }
     return {
+      availableFinishes: Array.from(finishSet).sort(),
       availableColors: Array.from(colorSet).sort(),
       availableMaterials: Array.from(materialSet).sort()
     };
@@ -140,6 +153,14 @@ export default function ShopPage() {
         list = list.filter((p) => Number(p.price) >= range.min && Number(p.price) <= range.max);
       }
     }
+    if (selectedFinish) {
+      const targetFinish = selectedFinish.toLowerCase();
+      list = list.filter(
+        (p) =>
+          (p.finish || '').toLowerCase() === targetFinish ||
+          (p.colors || []).some((c) => c.toLowerCase() === targetFinish)
+      );
+    }
     if (selectedColor) {
       const targetColor = selectedColor.toLowerCase();
       list = list.filter((p) => (p.colors || []).some((c) => c.toLowerCase() === targetColor));
@@ -155,7 +176,7 @@ export default function ShopPage() {
       else if (sort === 'name_asc') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     }
     return list;
-  }, [isTestMode, allProducts, category, search, inStockOnly, priceRange, selectedColor, selectedMaterial, sort]);
+  }, [isTestMode, allProducts, category, search, inStockOnly, priceRange, selectedFinish, selectedColor, selectedMaterial, sort]);
 
   const handleCategoryChange = (cat) => {
     setCategory(cat);
@@ -169,6 +190,7 @@ export default function ShopPage() {
     setSearch('');
     setSort('');
     setPriceRange('');
+    setSelectedFinish('');
     setSelectedColor('');
     setSelectedMaterial('');
     setInStockOnly(false);
@@ -179,6 +201,7 @@ export default function ShopPage() {
     (category !== 'All' ? 1 : 0) +
     (sort ? 1 : 0) +
     (priceRange ? 1 : 0) +
+    (selectedFinish ? 1 : 0) +
     (selectedColor ? 1 : 0) +
     (selectedMaterial ? 1 : 0) +
     (inStockOnly ? 1 : 0);
@@ -267,6 +290,20 @@ export default function ShopPage() {
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-[#E8E3D8] text-[#111111] hover:border-[#111111]"
             >
               <span>{PRICE_RANGES.find((r) => r.value === priceRange)?.label}</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {selectedFinish && (
+            <button
+              type="button"
+              onClick={() => setSelectedFinish('')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-[#E8E3D8] text-[#111111] hover:border-[#111111]"
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-black/15"
+                style={{ backgroundColor: getColorHex(selectedFinish) }}
+              />
+              <span>Finish: {selectedFinish}</span>
               <X className="w-3 h-3" />
             </button>
           )}
@@ -465,11 +502,43 @@ export default function ShopPage() {
                 </div>
               </div>
 
-              {/* Color / Finish */}
+              {/* Finish */}
+              {availableFinishes.length > 0 && (
+                <div className="space-y-2.5 border-t border-[#E8E3D8] pt-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#111111]">
+                    Finish
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {availableFinishes.map((f) => {
+                      const active = selectedFinish.toLowerCase() === f.toLowerCase();
+                      return (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setSelectedFinish(active ? '' : f)}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all ${
+                            active
+                              ? 'border-[#111111] bg-[#EFECE4] text-[#111111] font-bold'
+                              : 'border-[#E8E3D8] bg-white text-[#111111] hover:border-[#111111]'
+                          }`}
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                            style={{ backgroundColor: getColorHex(f) }}
+                          />
+                          <span>{f}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Color */}
               {availableColors.length > 0 && (
                 <div className="space-y-2.5 border-t border-[#E8E3D8] pt-5">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#111111]">
-                    Color / Finish
+                    Color
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {availableColors.map((c) => {
