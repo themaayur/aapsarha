@@ -14,6 +14,7 @@ import EventsPage from './pages/EventsPage';
 import PolicyPage from './pages/PolicyPage';
 import TrackOrderPage from './pages/TrackOrderPage';
 import AccountPage from './pages/AccountPage';
+import ReelsDraftPage from './pages/ReelsDraftPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function ScrollToTop() {
@@ -81,6 +82,7 @@ export function AppRoutes() {
           <Route path="/events" element={<EventsPage />} />
           <Route path="/track-order" element={<TrackOrderPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/reels-preview" element={<ReelsDraftPage />} />
           <Route path="/about" element={<PolicyPage type="about" />} />
           <Route path="/policy/shipping" element={<PolicyPage type="shipping" />} />
           <Route path="/policy/returns" element={<PolicyPage type="returns" />} />
