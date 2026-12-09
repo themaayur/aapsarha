@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { Minus, Plus, Heart } from 'lucide-react';
+import { Minus, Plus, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api, assetUrl, getCachedProductsSync } from '../lib/api';
 import { getColorHex, resolveVariantImage } from '../lib/colors';
 import { useCartStore } from '../store/useCartStore';
@@ -33,6 +33,7 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(!previewProduct);
   const [error, setError] = useState('');
   const [wishlistPrompt, setWishlistPrompt] = useState(false);
+  const touchStartRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     let active = true;
@@ -154,6 +155,17 @@ export default function ProductDetailPage() {
   const galleryImages = Array.from(
     new Set((product.image ? [product.image] : []).concat(product.gallery || []))
   );
+  const activeImgIdx = Math.max(0, galleryImages.indexOf(activeImage));
+  const showPrevImage = () => {
+    if (galleryImages.length <= 1) return;
+    const prevIdx = (activeImgIdx - 1 + galleryImages.length) % galleryImages.length;
+    setActiveImage(galleryImages[prevIdx]);
+  };
+  const showNextImage = () => {
+    if (galleryImages.length <= 1) return;
+    const nextIdx = (activeImgIdx + 1) % galleryImages.length;
+    setActiveImage(galleryImages[nextIdx]);
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 lg:pb-12 space-y-12">
@@ -169,7 +181,24 @@ export default function ProductDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
         <div className="lg:col-span-7 space-y-4">
-          <div className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden">
+          <div
+            onTouchStart={(e) => {
+              const t = e.changedTouches?.[0];
+              if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+            }}
+            onTouchEnd={(e) => {
+              if (galleryImages.length <= 1) return;
+              const t = e.changedTouches?.[0];
+              if (!t) return;
+              const dx = t.clientX - touchStartRef.current.x;
+              const dy = t.clientY - touchStartRef.current.y;
+              if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                if (dx < 0) showNextImage();
+                else showPrevImage();
+              }
+            }}
+            className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden touch-pan-y select-none"
+          >
             {activeImage ? (
               <SmartImage
                 key={activeImage}
@@ -188,6 +217,40 @@ export default function ProductDetailPage() {
                 <p className="mt-4 text-xs uppercase tracking-widest text-[#6B6560]">
                   {product.title}
                 </p>
+              </>
+            )}
+
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous product image"
+                  onClick={showPrevImage}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 hover:bg-white active:scale-90 text-[#111111] border border-[#E8E3D8] shadow-md flex items-center justify-center transition-all"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next product image"
+                  onClick={showNextImage}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 hover:bg-white active:scale-90 text-[#111111] border border-[#E8E3D8] shadow-md flex items-center justify-center transition-all"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-full border border-[#E8E3D8] shadow-xs">
+                  {galleryImages.map((imgUrl, idx) => (
+                    <button
+                      key={imgUrl}
+                      type="button"
+                      aria-label={`View image ${idx + 1}`}
+                      onClick={() => setActiveImage(imgUrl)}
+                      className={`h-1.5 rounded-full transition-all ${
+                        idx === activeImgIdx ? 'w-4 bg-[#111111]' : 'w-1.5 bg-[#111111]/30'
+                      }`}
+                    />
+                  ))}
+                </div>
               </>
             )}
           </div>

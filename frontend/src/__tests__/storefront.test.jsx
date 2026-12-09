@@ -637,4 +637,52 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       })
     ).rejects.toThrow(/Unable to reach Aapsarha servers/i);
   });
+
+  it('cycles product gallery images with left/right arrows on ProductDetailPage and renders /reels-preview', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (String(url).includes('/products/victorian-bloom-locket')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                product: {
+                  ...MOCK_PRODUCTS[0],
+                  image: '/products/view-1.png',
+                  gallery: ['/products/view-2.png']
+                },
+                related: []
+              })
+          });
+        }
+        return mockFetchImplementation(url);
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Next product image/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /Previous product image/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Next product image/i }));
+    expect(screen.getByRole('img', { name: 'Victorian Bloom Locket' }).getAttribute('src')).toContain('view-2.png');
+
+    render(
+      <MemoryRouter initialEntries={['/reels-preview']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Shop on Reels' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByText('5-Second Office Stack'));
+    expect(screen.getByTestId('vertical-reel-scroller')).toBeInTheDocument();
+  });
 });
