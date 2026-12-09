@@ -130,6 +130,7 @@ export default function ProductDetailPage() {
   }
 
   const inStock = product.stockStatus === 'instock';
+  const maxStock = Number(product.stockQuantity) > 0 ? Number(product.stockQuantity) : 10;
 
   const handleBuyNow = () => {
     useCartStore.getState().closeCart();
@@ -293,8 +294,9 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 transition-all"
+                  disabled={!inStock || quantity >= maxStock}
+                  onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
+                  className="w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>

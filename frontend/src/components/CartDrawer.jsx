@@ -18,7 +18,7 @@ export function buildShareBagUrl(items) {
 }
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, discount } = useCartStore();
+  const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, syncCartWithCatalog, discount } = useCartStore();
   const user = useAuthStore((s) => s.user);
   useBodyScrollLock(isOpen);
   const [upsells, setUpsells] = useState([]);
@@ -27,21 +27,25 @@ export default function CartDrawer() {
 
   const { subtotal, shipping, total, freeShippingUnlocked } = computeTotals(items, discount);
 
+  const hasItems = items.length > 0;
+
   useEffect(() => {
-    if (!isOpen || items.length === 0) return;
+    if (!isOpen || !hasItems) return;
     let active = true;
     api
       .getProducts({ inStock: 'true', sort: 'price_asc', limit: 20 })
       .then((res) => {
         if (!active) return;
         const all = res.products || [];
+        syncCartWithCatalog(all);
         const imgMap = {};
         all.forEach((p) => {
           if (p.image) imgMap[p.id] = p.image;
         });
         setCatalogImages(imgMap);
 
-        const inBagIds = new Set(items.map((i) => i.id));
+        const currentItems = useCartStore.getState().items;
+        const inBagIds = new Set(currentItems.map((i) => i.id));
         const suggestions = all.filter((p) => !inBagIds.has(p.id) && p.price > 0).slice(0, 2);
         setUpsells(suggestions);
       })
@@ -49,7 +53,7 @@ export default function CartDrawer() {
     return () => {
       active = false;
     };
-  }, [isOpen, items]);
+  }, [isOpen, hasItems, syncCartWithCatalog]);
 
   const handleShareBag = async () => {
     if (items.length === 0) return;
@@ -158,6 +162,9 @@ export default function CartDrawer() {
                         </span>
                         <p className="text-[11px] text-[#6B6560]">
                           {item.color} · ₹{item.price}
+                          {item.stockStatus === 'outofstock' && (
+                            <span className="ml-1.5 text-red-600 font-semibold">· Out of Stock</span>
+                          )}
                         </p>
                       </div>
                     </Link>
@@ -178,8 +185,9 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           aria-label={`Increase quantity of ${item.title}`}
+                          disabled={item.stockStatus === 'outofstock' || (Number(item.stockQuantity) > 0 && item.quantity >= Number(item.stockQuantity))}
                           onClick={() => updateQuantity(item.id, item.color, item.quantity + 1)}
-                          className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 transition-all"
+                          className="w-7 h-7 flex items-center justify-center text-[#111111] hover:bg-[#E8E3D8] active:bg-[#DCD5C7] active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                         >
                           <Plus className="w-3 h-3" />
                         </button>

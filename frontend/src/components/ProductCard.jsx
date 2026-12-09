@@ -36,6 +36,7 @@ export default function ProductCard({ product }) {
 
   const isSaved = wishlist.some((w) => w.id === product.id);
   const inStock = product.stockStatus === 'instock';
+  const maxStock = Number(product.stockQuantity) > 0 ? Number(product.stockQuantity) : 10;
   const cartItemsForProduct = items.filter((i) => i.id === product.id);
   const cartQty = cartItemsForProduct.reduce((sum, i) => sum + i.quantity, 0);
   const primaryCartColor = cartItemsForProduct[0]?.color || activeColor;
@@ -176,8 +177,9 @@ export default function ProductCard({ product }) {
             <button
               type="button"
               aria-label={`Increase quantity of ${product.title}`}
+              disabled={cartQty >= maxStock}
               onClick={() => addItem(product, 1, primaryCartColor, { openDrawer: false })}
-              className="w-6 sm:w-7 h-full flex items-center justify-center hover:bg-[#2A2825] active:scale-90 transition-all"
+              className="w-6 sm:w-7 h-full flex items-center justify-center hover:bg-[#2A2825] active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
             >
               <Plus className="w-3 h-3" />
             </button>

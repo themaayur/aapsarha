@@ -401,8 +401,16 @@ export default function AccountPage() {
                     <span className="px-2.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8E3D8] text-[#A68758] font-bold uppercase">
                       {order.status}
                     </span>
+                    {order.status === 'pending' && order.paymentUrl && (
+                      <a
+                        href={order.paymentUrl}
+                        className="px-2.5 py-0.5 rounded bg-[#111111] text-[#F8F6F0] font-semibold hover:bg-[#2A2825]"
+                      >
+                        Complete Payment →
+                      </a>
+                    )}
                     <Link
-                      to={`/track-order?orderId=${encodeURIComponent(order.orderId)}`}
+                      to={`/track-order?orderId=${encodeURIComponent(order.orderId)}${order.orderKey ? `&orderKey=${encodeURIComponent(order.orderKey)}` : ''}`}
                       className="text-[#111111] font-semibold underline hover:text-[#A68758]"
                     >
                       Track

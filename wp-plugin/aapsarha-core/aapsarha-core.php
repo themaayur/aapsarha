@@ -636,6 +636,33 @@ function aapsarha_validate_coupon($code, $subtotal, $phone = '') {
         return ['valid' => false, 'discount' => 0, 'message' => "Minimum order of ₹{$min} required for {$code}."];
     }
 
+    if (method_exists($coupon, 'get_maximum_amount')) {
+        $max = (float) $coupon->get_maximum_amount();
+        if ($max > 0 && $subtotal > $max) {
+            return ['valid' => false, 'discount' => 0, 'message' => "Coupon \"{$code}\" is valid on orders up to ₹{$max}."];
+        }
+    }
+
+    if (method_exists($coupon, 'get_date_expires')) {
+        $expires = $coupon->get_date_expires();
+        if ($expires) {
+            $exp_ts = is_object($expires) && method_exists($expires, 'getTimestamp')
+                ? (int) $expires->getTimestamp()
+                : (is_numeric($expires) ? (int) $expires : strtotime((string) $expires));
+            if ($exp_ts > 0 && $exp_ts < time()) {
+                return ['valid' => false, 'discount' => 0, 'message' => "Coupon \"{$code}\" has expired."];
+            }
+        }
+    }
+
+    if (method_exists($coupon, 'get_usage_limit') && method_exists($coupon, 'get_usage_count')) {
+        $usage_limit = (int) $coupon->get_usage_limit();
+        $usage_count = (int) $coupon->get_usage_count();
+        if ($usage_limit > 0 && $usage_count >= $usage_limit) {
+            return ['valid' => false, 'discount' => 0, 'message' => "Coupon \"{$code}\" usage limit has been reached."];
+        }
+    }
+
     $amount = (float) $coupon->get_amount();
     $discount = $coupon->get_discount_type() === 'percent'
         ? round(($subtotal * $amount) / 100)
@@ -666,19 +693,41 @@ function aapsarha_compute_cart($items, $coupon_code = '', $phone = '') {
 
     $resolved = [];
     $subtotal = 0;
+    $requested_by_product = [];
 
     foreach ($items as $item) {
         $product = wc_get_product((int) ($item['id'] ?? 0));
-        if (!$product || $product->get_status() !== 'publish') {
+        if (!$product || !aapsarha_is_product_visible_on_website($product)) {
             return new WP_Error('invalid_product', 'One or more products are unavailable.', ['status' => 400]);
         }
+        $in_stock = method_exists($product, 'is_in_stock')
+            ? $product->is_in_stock()
+            : ($product->get_stock_status() === 'instock');
+        if (!$in_stock) {
+            return new WP_Error('out_of_stock', 'Sorry, "' . $product->get_name() . '" is currently out of stock.', ['status' => 400]);
+        }
+
         $qty = max(1, (int) ($item['quantity'] ?? 1));
+        $pid = $product->get_id();
+        $requested_by_product[$pid] = ($requested_by_product[$pid] ?? 0) + $qty;
+
+        if ($product->managing_stock()) {
+            $avail = max(0, (int) $product->get_stock_quantity());
+            if ($requested_by_product[$pid] > $avail) {
+                return new WP_Error(
+                    'insufficient_stock',
+                    'Only ' . $avail . ' left in stock for "' . $product->get_name() . '".',
+                    ['status' => 400]
+                );
+            }
+        }
+
         $unit = (float) $product->get_price();
         $line = $unit * $qty;
         $subtotal += $line;
 
         $resolved[] = [
-            'id'        => $product->get_id(),
+            'id'        => $pid,
             'slug'      => $product->get_slug(),
             'title'     => $product->get_name(),
             'sku'       => $product->get_sku(),
@@ -720,6 +769,23 @@ function aapsarha_rest_cart_summary(WP_REST_Request $request) {
         return $i;
     }, $summary['items']);
     return rest_ensure_response($summary);
+}
+
+function aapsarha_reduce_order_stock_once($order) {
+    if (!$order) {
+        return;
+    }
+    $already = method_exists($order, 'get_meta') ? $order->get_meta('_aapsarha_stock_reduced') : '';
+    if ($already === '1') {
+        return;
+    }
+    if (function_exists('wc_reduce_stock_levels')) {
+        wc_reduce_stock_levels($order->get_id());
+    }
+    if (method_exists($order, 'update_meta_data')) {
+        $order->update_meta_data('_aapsarha_stock_reduced', '1');
+    }
+    aapsarha_clear_catalog_cache();
 }
 
 function aapsarha_rest_checkout_order(WP_REST_Request $request) {
@@ -851,6 +917,7 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
         ];
     } elseif ($payment_method === 'cod') {
         $order->update_status('processing', 'Cash on Delivery order placed via Aapsarha storefront.');
+        aapsarha_reduce_order_stock_once($order);
     } else {
         $order->update_status('pending', 'Created via Aapsarha headless storefront.');
     }
@@ -1005,9 +1072,12 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
         return new WP_Error('invalid_signature', 'Payment signature verification failed.', ['status' => 400]);
     }
 
-    $order->payment_complete($rzp_payment_id);
-    $order->add_order_note('Razorpay payment verified (Payment ID: ' . $rzp_payment_id . ').');
-    $order->save();
+    if (!(method_exists($order, 'is_paid') && $order->is_paid())) {
+        $order->payment_complete($rzp_payment_id);
+        aapsarha_reduce_order_stock_once($order);
+        $order->add_order_note('Razorpay payment verified (Payment ID: ' . $rzp_payment_id . ').');
+        $order->save();
+    }
 
     return rest_ensure_response([
         'verified'  => true,
@@ -1257,9 +1327,10 @@ function aapsarha_rest_get_customer_orders(WP_REST_Request $request) {
     }
 
     $all_orders = wc_get_orders([
-        'limit'   => 30,
-        'orderby' => 'date',
-        'order'   => 'DESC',
+        'limit'         => 50,
+        'orderby'       => 'date',
+        'order'         => 'DESC',
+        'billing_phone' => $phone,
     ]);
 
     $matched = [];
@@ -1281,6 +1352,8 @@ function aapsarha_rest_get_customer_orders(WP_REST_Request $request) {
         $matched[] = [
             'orderId'       => (string) $order->get_order_number(),
             'wcOrderId'     => $order->get_id(),
+            'orderKey'      => method_exists($order, 'get_order_key') ? (string) $order->get_order_key() : '',
+            'paymentUrl'    => method_exists($order, 'get_checkout_payment_url') ? $order->get_checkout_payment_url() : '',
             'status'        => $order->get_status(),
             'paymentMethod' => $order->get_payment_method(),
             'items'         => $items,
@@ -1383,6 +1456,7 @@ function aapsarha_rest_razorpay_webhook(WP_REST_Request $request) {
         $order = $orders[0];
         if (!$order->is_paid()) {
             $order->payment_complete($rzp_payment_id);
+            aapsarha_reduce_order_stock_once($order);
             $order->add_order_note('Razorpay webhook captured payment (Payment ID: ' . $rzp_payment_id . ').');
             $order->save();
         }

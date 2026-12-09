@@ -15,6 +15,7 @@ export default function Footer() {
             Everyday premium jewelry. Anti-tarnish, waterproof stainless steel pieces.
           </p>
           <p className="text-[#888] text-[11px]">Pune, Maharashtra · +91 9373207697</p>
+          <p className="text-[#888] text-[11px]">care@aapsarha.com</p>
         </div>
 
         <div className="space-y-2">

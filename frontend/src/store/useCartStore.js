@@ -49,15 +49,29 @@ export const useCartStore = create(
       closeCart: () => set({ isOpen: false }),
 
       addItem: (product, quantity = 1, color, options = {}) => {
+        if (!product || product.stockStatus === 'outofstock') return;
         const { openDrawer = true } = options || {};
         const selectedColor = color || product.colors?.[0] || '18K Yellow Gold';
+        const maxStock = Number(product.stockQuantity) > 0 ? Number(product.stockQuantity) : 10;
         const items = [...get().items];
+        const totalExistingForProduct = items
+          .filter((i) => i.id === product.id)
+          .reduce((sum, i) => sum + i.quantity, 0);
+        const remaining = Math.max(0, maxStock - totalExistingForProduct);
+        if (remaining <= 0) return;
+
+        const addQty = Math.min(quantity, remaining);
         const idx = items.findIndex(
           (i) => i.id === product.id && i.color === selectedColor
         );
 
         if (idx >= 0) {
-          items[idx] = { ...items[idx], quantity: items[idx].quantity + quantity };
+          items[idx] = {
+            ...items[idx],
+            quantity: items[idx].quantity + addQty,
+            stockQuantity: maxStock,
+            stockStatus: product.stockStatus || 'instock'
+          };
         } else {
           items.push({
             id: product.id,
@@ -68,7 +82,9 @@ export const useCartStore = create(
             category: product.category,
             image: product.image || '',
             color: selectedColor,
-            quantity
+            stockQuantity: maxStock,
+            stockStatus: product.stockStatus || 'instock',
+            quantity: addQty
           });
         }
         set({ items, isOpen: openDrawer ? true : get().isOpen });
@@ -79,11 +95,58 @@ export const useCartStore = create(
           get().removeItem(id, color);
           return;
         }
+        const currentItems = get().items;
+        const target = currentItems.find((i) => i.id === id && i.color === color);
+        const maxStock = Number(target?.stockQuantity) > 0 ? Number(target.stockQuantity) : 10;
+        const otherColorQty = currentItems
+          .filter((i) => i.id === id && i.color !== color)
+          .reduce((sum, i) => sum + i.quantity, 0);
+        const capped = Math.min(quantity, Math.max(1, maxStock - otherColorQty));
+
         set({
-          items: get().items.map((i) =>
-            i.id === id && i.color === color ? { ...i, quantity } : i
+          items: currentItems.map((i) =>
+            i.id === id && i.color === color ? { ...i, quantity: capped } : i
           )
         });
+      },
+
+      syncCartWithCatalog: (products = []) => {
+        if (!Array.isArray(products) || products.length === 0) return;
+        const byId = new Map(products.map((p) => [p.id, p]));
+        let changed = false;
+        const nextItems = get().items.map((item) => {
+          const live = byId.get(item.id);
+          if (!live) return item;
+          const maxStock = Number(live.stockQuantity) > 0 ? Number(live.stockQuantity) : 10;
+          const nextTitle = live.title || item.title;
+          const nextPrice = Number(live.price || item.price);
+          const nextImage = live.image || item.image;
+          const nextStatus = live.stockStatus || item.stockStatus;
+          const nextQty = nextStatus === 'outofstock' ? item.quantity : Math.min(item.quantity, maxStock);
+          if (
+            nextTitle === item.title &&
+            nextPrice === item.price &&
+            nextImage === item.image &&
+            nextStatus === item.stockStatus &&
+            maxStock === item.stockQuantity &&
+            nextQty === item.quantity
+          ) {
+            return item;
+          }
+          changed = true;
+          return {
+            ...item,
+            title: nextTitle,
+            price: nextPrice,
+            image: nextImage,
+            stockStatus: nextStatus,
+            stockQuantity: maxStock,
+            quantity: nextQty
+          };
+        });
+        if (changed) {
+          set({ items: nextItems });
+        }
       },
 
       removeItem: (id, color) => {

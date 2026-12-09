@@ -27,7 +27,7 @@ export default function CheckoutPage() {
   const location = useLocation();
   const buyNowItem = location.state?.buyNowItem || null;
   const isBuyNow = Boolean(buyNowItem);
-  const { items: cartItems, couponCode, discount, applyCouponState, clearCoupon, clearCart } = useCartStore();
+  const { items: cartItems, couponCode, discount, applyCouponState, clearCoupon, clearCart, syncCartWithCatalog } = useCartStore();
   const items = isBuyNow ? [buyNowItem] : cartItems;
   const { user, login, updateProfile, addOrder } = useAuthStore();
   const { subtotal, shipping, total } = computeTotals(items, discount);
@@ -89,6 +89,13 @@ export default function CheckoutPage() {
     }).catch(() => {});
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return;
+    api.getProducts?.().then((res) => {
+      if (Array.isArray(res?.products)) syncCartWithCatalog(res.products);
+    }).catch(() => {});
+  }, [syncCartWithCatalog]);
 
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) {
@@ -201,8 +208,14 @@ export default function CheckoutPage() {
     }
   };
 
+  const hasOutOfStock = items.some((i) => i.stockStatus === 'outofstock');
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (hasOutOfStock) {
+      setError('One or more items in your bag are out of stock. Please remove them to continue.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
@@ -247,6 +260,19 @@ export default function CheckoutPage() {
                 if (!isBuyNow) clearCart();
                 resolve();
               } catch (verifyErr) {
+                if (verifyErr instanceof TypeError || /fetch|network/i.test(verifyErr?.message || '')) {
+                  const pendingConfirm = {
+                    ...res.order,
+                    status: 'payment_received_confirming',
+                    paymentId: response.razorpay_payment_id
+                  };
+                  setConfirmedOrder(pendingConfirm);
+                  addOrder(pendingConfirm);
+                  saveAddressToProfileIfNeeded();
+                  if (!isBuyNow) clearCart();
+                  resolve();
+                  return;
+                }
                 reject(verifyErr);
               }
             },
@@ -276,7 +302,7 @@ export default function CheckoutPage() {
         <div className="bg-white p-8 rounded-2xl border border-[#E8E3D8] text-center space-y-4">
           <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
           <span className="text-xs font-bold uppercase tracking-widest text-[#C5A87E]">
-            Order Confirmed (Test Mode)
+            {isDemoMode ? 'Order Confirmed (Demo Mode)' : 'Order Confirmed'}
           </span>
           <h1 className="font-serif-luxury text-3xl text-[#111111]">
             Thank you, {confirmedOrder.customer.fullName}!
@@ -285,6 +311,11 @@ export default function CheckoutPage() {
             Order ID: <strong className="text-[#111111]">{confirmedOrder.orderId}</strong> · Payment via{' '}
             <strong className="uppercase">{confirmedOrder.paymentMethod}</strong>
           </p>
+          {confirmedOrder.orderKey && (
+            <p className="text-xs text-[#6B6560]">
+              Order Key (for tracking): <code className="px-2 py-0.5 bg-[#FAF8F5] border border-[#E8E3D8] rounded text-[#111111] font-mono">{confirmedOrder.orderKey}</code>
+            </p>
+          )}
           <p className="text-sm font-bold text-[#111111]">Total Paid: ₹{confirmedOrder.total}</p>
           {confirmedOrder.paymentUrl && (
             <div className="pt-2">
@@ -516,11 +547,13 @@ export default function CheckoutPage() {
               />
             </label>
             <label className="space-y-1 sm:col-span-2">
-              <span className="font-semibold">Email</span>
+              <span className="font-semibold">Email *</span>
               <input
+                required
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="you@example.com"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>

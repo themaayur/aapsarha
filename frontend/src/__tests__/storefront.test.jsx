@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { useCartStore, computeTotals, FREE_SHIPPING_THRESHOLD } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { api } from '../lib/api';
 
 const MOCK_PRODUCTS = [
   {
@@ -203,6 +204,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
 
     await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
     await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
+    await user.type(screen.getByLabelText(/^Email \*/i), 'aditi@example.com');
     await user.type(screen.getByLabelText(/Street Address/i), 'Baner Road');
     await user.type(screen.getByLabelText(/Pincode/i), '411045');
 
@@ -487,6 +489,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
 
     await user.type(screen.getByLabelText(/Full Name/i), 'Aditi Kulkarni');
     await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
+    await user.type(screen.getByLabelText(/^Email \*/i), 'aditi@example.com');
     await user.type(screen.getByLabelText(/Street Address/i), 'Baner Road');
     await user.type(screen.getByLabelText(/Pincode/i), '411045');
     await user.click(screen.getByLabelText(/Cash on Delivery/i));
@@ -495,6 +498,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     await waitFor(() => {
       expect(screen.getByText(/Order Confirmed/i)).toBeInTheDocument();
     });
+    expect(screen.queryByText(/Test Mode/i)).not.toBeInTheDocument();
     // Existing cart item must still be preserved!
     expect(useCartStore.getState().items).toHaveLength(1);
     expect(useCartStore.getState().items[0].id).toBe(6557);
@@ -599,5 +603,38 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     await user.click(screen.getByRole('button', { name: /Increase quantity of/i }));
     expect(useCartStore.getState().isOpen).toBe(false);
     expect(useCartStore.getState().items[0].quantity).toBe(2);
+  });
+
+  it('caps cart quantities at stockQuantity and syncs stale prices/stock from catalog', () => {
+    const limitedProduct = {
+      id: 7777,
+      slug: 'limited-piece',
+      title: 'Limited Piece',
+      price: 499,
+      stockStatus: 'instock',
+      stockQuantity: 2,
+      colors: ['White', 'Pink']
+    };
+    useCartStore.getState().addItem(limitedProduct, 1, 'White', { openDrawer: false });
+    useCartStore.getState().addItem(limitedProduct, 5, 'Pink', { openDrawer: false });
+    const totalQty = useCartStore.getState().items.reduce((s, i) => s + i.quantity, 0);
+    expect(totalQty).toBe(2);
+
+    useCartStore.getState().syncCartWithCatalog([
+      { ...limitedProduct, price: 599, stockStatus: 'outofstock', stockQuantity: 0 }
+    ]);
+    expect(useCartStore.getState().items[0].price).toBe(599);
+    expect(useCartStore.getState().items[0].stockStatus).toBe('outofstock');
+  });
+
+  it('does not fake a test-mode order when checkoutOrder encounters a network error', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    await expect(
+      api.checkoutOrder({
+        customer: { fullName: 'Aditi', phone: '9876543210', email: 'a@b.com', address: 'Baner', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'cod'
+      })
+    ).rejects.toThrow(/Unable to reach Aapsarha servers/i);
   });
 });

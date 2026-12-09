@@ -67,6 +67,7 @@ class MockProduct {
     public function get_description() { return $this->d['description']; }
     public function get_short_description() { return ''; }
     public function get_status() { return 'publish'; }
+    public function is_in_stock() { return $this->d['stockStatus'] === 'instock'; }
     public function get_stock_status() { return $this->d['stockStatus']; }
     public function managing_stock() { return true; }
     public function get_stock_quantity() { return $this->d['stockQuantity']; }
@@ -80,10 +81,14 @@ class MockProduct {
 class WC_Coupon {
     private $code;
     public function __construct($code) { $this->code = strtoupper($code); }
-    public function get_id() { return in_array($this->code, ['AAPSARHA10', 'SPECIAL50'], true) ? 1 : 0; }
+    public function get_id() { return in_array($this->code, ['AAPSARHA10', 'SPECIAL50', 'EXPIRED10', 'MAXEDOUT'], true) ? 1 : 0; }
     public function get_minimum_amount() { return 0; }
-    public function get_amount() { return $this->code === 'AAPSARHA10' ? 10 : 50; }
-    public function get_discount_type() { return $this->code === 'AAPSARHA10' ? 'percent' : 'fixed_cart'; }
+    public function get_maximum_amount() { return 0; }
+    public function get_date_expires() { return $this->code === 'EXPIRED10' ? (time() - 3600) : null; }
+    public function get_usage_limit() { return $this->code === 'MAXEDOUT' ? 5 : 0; }
+    public function get_usage_count() { return $this->code === 'MAXEDOUT' ? 5 : 0; }
+    public function get_amount() { return ($this->code === 'AAPSARHA10' || $this->code === 'EXPIRED10') ? 10 : 50; }
+    public function get_discount_type() { return ($this->code === 'AAPSARHA10' || $this->code === 'EXPIRED10') ? 'percent' : 'fixed_cart'; }
 }
 
 class WC_Order_Item_Shipping {
@@ -101,6 +106,7 @@ class MockOrder {
     public $status = 'pending';
     public $payment_method = '';
     public $billing = [];
+    public $meta = [];
     public function add_product($p, $q) { $this->items[] = ['p' => $p, 'q' => $q]; }
     public function set_address($addr, $type) { if ($type === 'billing') $this->billing = $addr; }
     public function add_item($item) { if ($item instanceof WC_Order_Item_Shipping) $this->shipping = (float) $item->total; }
@@ -109,6 +115,8 @@ class MockOrder {
     public function set_payment_method_title($t) {}
     public function calculate_totals() {}
     public function update_status($s, $note = '') { $this->status = $s; }
+    public function update_meta_data($k, $v) { $this->meta[$k] = $v; }
+    public function get_meta($k) { return $this->meta[$k] ?? ''; }
     public function save() {}
     public function get_id() { return $this->id; }
     public function get_order_number() { return (string) $this->id; }
@@ -143,6 +151,7 @@ function wp_strip_all_tags($s) { return strip_tags((string) $s); }
 function wp_count_posts() { return (object) ['publish' => 2]; }
 function get_option($k, $default = false) { return $GLOBALS['__options'][$k] ?? $default; }
 function update_option($k, $v) { $GLOBALS['__options'][$k] = $v; return true; }
+function delete_option($k) { unset($GLOBALS['__options'][$k]); return true; }
 function get_transient($k) { return $GLOBALS['__transients'][$k] ?? false; }
 function set_transient($k, $v) { $GLOBALS['__transients'][$k] = $v; }
 function delete_transient($k) { unset($GLOBALS['__transients'][$k]); return true; }
@@ -155,9 +164,11 @@ function get_page_by_path($slug) { return $slug === 'bloom-charm-necklace' ? (ob
 function wc_get_related_products() { return [6304]; }
 function wc_create_order() { return new MockOrder(); }
 function wc_get_order($id) { return $id === 9001 ? new MockOrder() : null; }
+$GLOBALS['__reduced_orders'] = [];
+function wc_reduce_stock_levels($order_id) { $GLOBALS['__reduced_orders'][] = $order_id; }
 
 $GLOBALS['__products'] = [
-    6322 => new MockProduct(['id' => 6322, 'slug' => 'bloom-charm-necklace', 'title' => 'Bloom Charm Necklace', 'sku' => 'N003', 'price' => 499, 'regularPrice' => 499, 'description' => 'Floral pendant', 'stockStatus' => 'instock', 'stockQuantity' => 1, 'featured' => true, 'meta' => []]),
+    6322 => new MockProduct(['id' => 6322, 'slug' => 'bloom-charm-necklace', 'title' => 'Bloom Charm Necklace', 'sku' => 'N003', 'price' => 499, 'regularPrice' => 499, 'description' => 'Floral pendant', 'stockStatus' => 'instock', 'stockQuantity' => 5, 'featured' => true, 'meta' => []]),
     6304 => new MockProduct(['id' => 6304, 'slug' => 'victorian-bloom-locket', 'title' => 'Victorian Bloom Locket', 'sku' => 'N001', 'price' => 499, 'regularPrice' => 499, 'description' => 'Oval locket', 'stockStatus' => 'outofstock', 'stockQuantity' => 0, 'featured' => true, 'meta' => []]),
     9999 => new MockProduct(['id' => 9999, 'slug' => 'pos-hidden', 'title' => 'POS Only Item', 'sku' => 'POS1', 'price' => 150, 'regularPrice' => 150, 'description' => '', 'stockStatus' => 'instock', 'stockQuantity' => 5, 'featured' => false, 'meta' => ['_show_on_website' => 'no']]),
 ];
@@ -338,4 +349,34 @@ $dummy_local = aapsarha_rest_customer_otp_verify(new WP_REST_Request([], [
 assert_true(!empty($dummy_local->data['token']), 'allows local-only dummy credentials on .local');
 $GLOBALS['__home_url'] = 'https://aapsarha.com';
 
-echo "ALL 26 PHP PLUGIN TESTS PASSED\n";
+// 10. Stock loopholes, split-color over-stock, hidden POS item, coupon expiry/limit & stock reduction
+$oos_err = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'pincode' => '411045'],
+    'items' => [['id' => 6304, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+]));
+assert_true(is_wp_error($oos_err) && $oos_err->code === 'out_of_stock', 'blocks checkout for out-of-stock product');
+
+$over_err = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'pincode' => '411045'],
+    'items' => [['id' => 6322, 'quantity' => 3], ['id' => 6322, 'color' => 'Pink', 'quantity' => 3]],
+    'paymentMethod' => 'cod',
+]));
+assert_true(is_wp_error($over_err) && $over_err->code === 'insufficient_stock', 'blocks split-color over-stock quantity');
+
+$pos_err = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'pincode' => '411045'],
+    'items' => [['id' => 9999, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+]));
+assert_true(is_wp_error($pos_err) && $pos_err->code === 'invalid_product', 'blocks hidden POS product checkout');
+
+$exp_coupon = aapsarha_validate_coupon('EXPIRED10', 499);
+assert_true($exp_coupon['valid'] === false, 'rejects expired coupon');
+
+$max_coupon = aapsarha_validate_coupon('MAXEDOUT', 499);
+assert_true($max_coupon['valid'] === false, 'rejects usage-limit-reached coupon');
+
+assert_true(count($GLOBALS['__reduced_orders']) >= 1, 'reduces WC stock levels on COD order');
+
+echo "ALL 32 PHP PLUGIN TESTS PASSED\n";

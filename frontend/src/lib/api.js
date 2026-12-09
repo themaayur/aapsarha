@@ -121,6 +121,20 @@ async function withStaticFallback(apiCall, staticFallback) {
   }
 }
 
+async function strictOnlineOrDemo(apiCall, demoFallback) {
+  if (STATIC_MODE) {
+    return demoFallback();
+  }
+  try {
+    return await apiCall();
+  } catch (err) {
+    if (err instanceof TypeError || /fetch|network/i.test(err.message)) {
+      throw new Error('Unable to reach Aapsarha servers. Please check your internet connection and try again.');
+    }
+    throw err;
+  }
+}
+
 export const api = {
   getHealth: () => request('/health'),
   getCategories: () =>
@@ -229,7 +243,7 @@ export const api = {
       }
     ),
   checkoutOrder: (payload) =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () => request('/orders/checkout', { method: 'POST', body: JSON.stringify(payload) }),
       async () => {
         const products = await loadStaticProducts();
@@ -250,7 +264,7 @@ export const api = {
         const orderId = `AAP-${Math.floor(202600 + Math.random() * 900)}`;
         const order = {
           orderId,
-          status: 'confirmed_test_mode',
+          status: 'confirmed_demo_mode',
           paymentMethod: payload.paymentMethod,
           customer: payload.customer,
           items: resolvedItems,
@@ -262,14 +276,14 @@ export const api = {
       }
     ),
   getPaymentConfig: () =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () => request('/payment/config'),
       async () => ({ razorpayEnabled: false, razorpayKeyId: '', codEnabled: true })
     ),
   verifyPayment: (payload) =>
     request('/orders/verify-payment', { method: 'POST', body: JSON.stringify(payload) }),
   sendCustomerOtp: (payload) =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () => request('/customer/otp/send', { method: 'POST', body: JSON.stringify(payload) }),
       async () => ({
         sent: true,
@@ -279,7 +293,7 @@ export const api = {
       })
     ),
   verifyCustomerOtp: (payload) =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () => request('/customer/otp/verify', { method: 'POST', body: JSON.stringify(payload) }),
       async () => ({
         token: 'static-demo-token',
@@ -292,7 +306,7 @@ export const api = {
       })
     ),
   saveCustomerProfile: (payload, token = '') =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () =>
         request('/customer/profile', {
           method: 'POST',
@@ -302,7 +316,7 @@ export const api = {
       async () => ({ user: payload })
     ),
   getCustomerOrders: (phone, token = '') =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () =>
         request(`/orders/by-customer?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -310,7 +324,7 @@ export const api = {
       async () => ({ orders: Array.from(staticOrders.values()).filter((o) => !phone || String(o.customer?.phone || '').endsWith(String(phone).replace(/\D+/g, '').slice(-10))) })
     ),
   getCustomerWishlist: (phone, token = '') =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () =>
         request(`/customer/wishlist?phone=${encodeURIComponent(String(phone || '').replace(/\D+/g, '').slice(-10))}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -318,7 +332,7 @@ export const api = {
       async () => ({ wishlist: [] })
     ),
   saveCustomerWishlist: (phone, wishlist, token = '') =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () =>
         request('/customer/wishlist', {
           method: 'POST',
@@ -328,7 +342,7 @@ export const api = {
       async () => ({ wishlist })
     ),
   getOrder: (orderId, { orderKey = '', token = '' } = {}) =>
-    withStaticFallback(
+    strictOnlineOrDemo(
       () => {
         const qs = orderKey ? `?orderKey=${encodeURIComponent(orderKey)}` : '';
         return request(`/orders/${encodeURIComponent(orderId)}${qs}`, {

@@ -30,7 +30,7 @@ const POLICIES = {
     title: 'Privacy Policy',
     subtitle: 'Your Data & Security',
     paragraphs: [
-      'Aapsarha collects only the personal information necessary to process and deliver your orders (name, email, phone number, billing/shipping address).',
+      'Aapsarha collects only the personal information necessary to process and deliver your orders (name, email, phone number, billing/shipping address). For data or order support, contact care@aapsarha.com or +91 9373207697.',
       'All online payments are processed securely through Razorpay (UPI, Cards & NetBanking), or you may choose Cash on Delivery. We never store your card or UPI credentials on our servers.'
     ]
   },
