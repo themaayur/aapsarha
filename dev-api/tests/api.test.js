@@ -140,7 +140,7 @@ describe('Aapsarha Dev API', () => {
     expect(Array.isArray(res.body.items)).toBe(true);
   });
 
-  it('returns seeded product reviews and allows submitting a new review', async () => {
+  it('allows product reviews only for verified buyers with completed orders and prevents duplicates', async () => {
     const app = createApp();
 
     const missing = await request(app).get('/api/products/unknown-piece/reviews');
@@ -152,45 +152,64 @@ describe('Aapsarha Dev API', () => {
     expect(initial.body.averageRating).toBe(4.7);
     expect(initial.body.reviews[0]).toHaveProperty('author');
 
-    const badRating = await request(app)
+    // Guest / non-buyer rejected
+    const unauth = await request(app)
       .post('/api/products/bloom-charm-necklace/reviews')
-      .send({ author: 'Tara', rating: 7, comment: 'Lovely' });
-    expect(badRating.status).toBe(400);
+      .send({ author: 'Tara', rating: 5, comment: 'Lovely' });
+    expect(unauth.status).toBe(401);
 
-    const created = await request(app)
+    const nonBuyer = await request(app)
       .post('/api/products/bloom-charm-necklace/reviews')
+      .set('Authorization', 'Bearer test-token')
+      .send({ author: 'Tara', rating: 5, comment: 'Lovely', email: 'tara@example.com', phone: '9999988888' });
+    expect(nonBuyer.status).toBe(403);
+
+    // Place a processing/pending COD order -> still not completed, so review rejected
+    const productsRes = await request(app).get('/api/products?search=Bloom%20Charm%20Necklace');
+    const bloom = productsRes.body.products.find((p) => p.slug === 'bloom-charm-necklace');
+    const orderRes = await request(app)
+      .post('/api/orders/checkout')
       .send({
-        author: 'Tara',
-        rating: 5,
-        comment: 'Zero tarnish even after wearing to Goa!',
-        photoUrl: 'https://aapsarha.com/wp-content/uploads/tara.jpg'
+        customer: {
+          fullName: 'Tara',
+          phone: '9876500001',
+          email: 'tara@example.com',
+          address: 'Baner',
+          city: 'Pune',
+          pincode: '411045'
+        },
+        items: [{ id: bloom.id, quantity: 1 }],
+        paymentMethod: 'razorpay'
       });
-    expect(created.status).toBe(201);
-    expect(created.body.review.author).toBe('Tara');
-    expect(created.body.review.photoUrl).toBe('https://aapsarha.com/wp-content/uploads/tara.jpg');
-    expect(created.body.totalReviews).toBe(4);
-    expect(created.body.averageRating).toBe(4.8);
+    expect(orderRes.status).toBe(201);
+
+    const whileProcessing = await request(app)
+      .post('/api/products/bloom-charm-necklace/reviews')
+      .send({ author: 'Tara', rating: 5, comment: 'In transit!', email: 'tara@example.com', phone: '9876500001' });
+    expect(whileProcessing.status).toBe(403);
   });
 
-  it('validates and deduplicates back-in-stock waitlist subscriptions', async () => {
+  it('requires account email and deduplicates back-in-stock waitlist once per account', async () => {
     const app = createApp();
 
     const invalid = await request(app)
       .post('/api/products/victorian-bloom-locket/waitlist')
-      .send({ contact: 'not-valid' });
+      .send({ contact: '9876543210' });
     expect(invalid.status).toBe(400);
 
-    const emailRes = await request(app)
+    const firstRes = await request(app)
       .post('/api/products/victorian-bloom-locket/waitlist')
       .send({ contact: 'aditi@example.com' });
-    expect(emailRes.status).toBe(200);
-    expect(emailRes.body.ok).toBe(true);
+    expect(firstRes.status).toBe(200);
+    expect(firstRes.body.ok).toBe(true);
+    expect(firstRes.body.alreadySubscribed).toBe(false);
 
-    const phoneRes = await request(app)
+    const dupRes = await request(app)
       .post('/api/products/victorian-bloom-locket/waitlist')
-      .send({ contact: '+91 9876543210' });
-    expect(phoneRes.status).toBe(200);
-    expect(phoneRes.body.ok).toBe(true);
+      .send({ contact: 'ADITI@example.com' });
+    expect(dupRes.status).toBe(200);
+    expect(dupRes.body.ok).toBe(true);
+    expect(dupRes.body.alreadySubscribed).toBe(true);
   });
 
   it('sanitizes and truncates optional giftNote on checkout', async () => {

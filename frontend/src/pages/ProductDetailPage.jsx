@@ -48,8 +48,12 @@ export default function ProductDetailPage() {
 
   const addItem = useCartStore((s) => s.addItem);
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const orders = useAuthStore((s) => s.orders || []);
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
+  const notifiedProductIds = useAuthStore((s) => s.notifiedProductIds || []);
+  const markProductNotified = useAuthStore((s) => s.markProductNotified);
 
   const initialSelectedColor = location.state?.selectedColor || previewProduct?.colors?.[0] || '';
   const [product, setProduct] = useState(previewProduct);
@@ -71,10 +75,10 @@ export default function ProductDetailPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
 
-  const [waitlistContact, setWaitlistContact] = useState(user?.email || user?.phone || '');
   const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
   const [waitlistMessage, setWaitlistMessage] = useState('');
   const [waitlistError, setWaitlistError] = useState('');
+  const [waitlistLoginPrompt, setWaitlistLoginPrompt] = useState(false);
 
   const [reviews, setReviews] = useState([]);
   const [averageRating, setAverageRating] = useState(0);
@@ -131,7 +135,7 @@ export default function ProductDetailPage() {
     setLightboxZoomed(false);
     setWaitlistMessage('');
     setWaitlistError('');
-    setWaitlistContact(user?.email || user?.phone || '');
+    setWaitlistLoginPrompt(false);
     setShowReviewForm(false);
     setReviewError('');
     setReviewSuccess('');
@@ -287,18 +291,34 @@ export default function ProductDetailPage() {
     });
   };
 
-  const handleWaitlistSubmit = async (e) => {
-    e.preventDefault();
-    const contact = waitlistContact.trim();
-    if (!contact) {
-      setWaitlistError('Please enter your email or 10-digit WhatsApp/phone number.');
+  const isNotified = Boolean(product && notifiedProductIds.includes(product.id));
+  const canReview = Boolean(
+    user &&
+      product &&
+      orders.some(
+        (o) =>
+          String(o.status || '').toLowerCase() === 'completed' &&
+          Array.isArray(o.items) &&
+          o.items.some((item) => Number(item.id) === Number(product.id))
+      )
+  );
+
+  const handleWaitlistSubmit = async () => {
+    if (!user || !user.email) {
+      setWaitlistLoginPrompt(true);
+      setWaitlistError('');
       return;
     }
+    if (isNotified || waitlistSubmitting) return;
+    setWaitlistLoginPrompt(false);
     setWaitlistError('');
     setWaitlistSubmitting(true);
     try {
-      const res = await api.subscribeStockWaitlist(product.slug, contact);
-      setWaitlistMessage(res?.message || 'You are on the list! We will notify you as soon as this piece restocks.');
+      const res = await api.subscribeStockWaitlist(product.slug, user.email, token);
+      markProductNotified(product.id);
+      setWaitlistMessage(
+        res?.message || `You're on the list! We'll email ${user.email} as soon as this piece restocks.`
+      );
     } catch (err) {
       setWaitlistError(err.message || 'Unable to subscribe right now. Please try again.');
     } finally {
@@ -308,6 +328,10 @@ export default function ProductDetailPage() {
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
+    if (!canReview) {
+      setReviewError('Only verified buyers whose order is delivered (completed) can review this product.');
+      return;
+    }
     const author = reviewAuthor.trim();
     const comment = reviewComment.trim();
     if (!author) {
@@ -321,14 +345,18 @@ export default function ProductDetailPage() {
     setReviewError('');
     setReviewSubmitting(true);
     try {
-      const res = await api.submitProductReview(product.slug, {
-        author,
-        rating: reviewRating,
-        comment,
-        photoUrl: reviewPhotoUrl.trim() || undefined,
-        email: user?.email,
-        phone: user?.phone
-      });
+      const res = await api.submitProductReview(
+        product.slug,
+        {
+          author,
+          rating: reviewRating,
+          comment,
+          photoUrl: reviewPhotoUrl.trim() || undefined,
+          email: user?.email,
+          phone: user?.phone
+        },
+        token
+      );
       if (res?.review) {
         setReviews((prev) => [res.review, ...prev]);
       }
@@ -628,37 +656,43 @@ export default function ProductDetailPage() {
 
             {!inStock && (
               <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8E3D8] space-y-2.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#111111]">
-                  <Bell className="w-4 h-4 text-[#C5A87E]" />
-                  <span>Restocking Soon — Get notified first</span>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#111111]">
+                    <Bell className="w-4 h-4 text-[#C5A87E]" />
+                    <span>Restocking Soon — Get notified first</span>
+                  </div>
+                  {!isNotified && !waitlistMessage && (
+                    <button
+                      type="button"
+                      disabled={waitlistSubmitting}
+                      onClick={handleWaitlistSubmit}
+                      className="px-4 py-2 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] disabled:opacity-50 rounded-lg text-xs font-bold uppercase tracking-wider shrink-0 transition-all"
+                    >
+                      {waitlistSubmitting ? 'Saving...' : 'Notify Me'}
+                    </button>
+                  )}
                 </div>
-                {waitlistMessage ? (
+
+                {(isNotified || waitlistMessage) && (
                   <div className="flex items-start gap-2 text-xs text-[#2D6A4F] bg-white border border-[#B7E4C7] rounded-lg p-2.5">
                     <Check className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{waitlistMessage}</span>
+                    <span>
+                      {waitlistMessage ||
+                        `You're on the notify list (${user?.email || 'your account email'}).`}
+                    </span>
                   </div>
-                ) : (
-                  <form onSubmit={handleWaitlistSubmit} className="space-y-2">
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        aria-label="Email or WhatsApp/Phone for restock notification"
-                        value={waitlistContact}
-                        onChange={(e) => setWaitlistContact(e.target.value)}
-                        placeholder="Email or WhatsApp/Phone"
-                        className="flex-1 px-3 py-2 text-xs bg-white border border-[#D8D1C5] rounded-lg text-[#111111] placeholder:text-[#9A938C] focus:outline-none focus:border-[#111111]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={waitlistSubmitting}
-                        className="px-4 py-2 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] disabled:opacity-50 rounded-lg text-xs font-bold uppercase tracking-wider shrink-0 transition-all"
-                      >
-                        {waitlistSubmitting ? 'Saving...' : 'Notify Me'}
-                      </button>
-                    </div>
-                    {waitlistError && <p className="text-[11px] text-[#B91C1C]">{waitlistError}</p>}
-                  </form>
                 )}
+
+                {waitlistLoginPrompt && (!user || !user.email) && (
+                  <div className="p-2.5 rounded-lg bg-white border border-[#E8E3D8] flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[#6B6560]">Sign in with your account email to get restock alerts.</span>
+                    <Link to="/account" className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0">
+                      Sign In →
+                    </Link>
+                  </div>
+                )}
+
+                {waitlistError && <p className="text-[11px] text-[#B91C1C]">{waitlistError}</p>}
               </div>
             )}
           </div>
@@ -720,17 +754,29 @@ export default function ProductDetailPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setShowReviewForm((prev) => !prev);
-              setReviewError('');
-              setReviewSuccess('');
-            }}
-            className="self-start sm:self-auto px-4 py-2.5 rounded-lg border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#F8F6F0] text-[#111111] text-xs font-bold uppercase tracking-wider transition-all"
-          >
-            {showReviewForm ? 'Cancel' : 'Write a Review'}
-          </button>
+          {canReview ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowReviewForm((prev) => !prev);
+                setReviewError('');
+                setReviewSuccess('');
+              }}
+              className="self-start sm:self-auto px-4 py-2.5 rounded-lg border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#F8F6F0] text-[#111111] text-xs font-bold uppercase tracking-wider transition-all"
+            >
+              {showReviewForm ? 'Cancel' : 'Write a Review'}
+            </button>
+          ) : (
+            <div className="self-start sm:self-auto text-xs text-[#6B6560] bg-[#FAF8F5] border border-[#E8E3D8] rounded-lg px-3.5 py-2">
+              {user ? (
+                <span>Only verified buyers with delivered orders can write a review.</span>
+              ) : (
+                <Link to="/account" className="font-semibold text-[#111111] underline hover:text-[#A68758]">
+                  Sign in to review delivered purchases →
+                </Link>
+              )}
+            </div>
+          )}
         </div>
 
         {reviewSuccess && (

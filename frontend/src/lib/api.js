@@ -244,11 +244,12 @@ export const api = {
         return buildStaticReviewStats(list);
       }
     ),
-  submitProductReview: (slug, payload) =>
+  submitProductReview: (slug, payload, token = '') =>
     withStaticFallback(
       () =>
         request(`/products/${encodeURIComponent(slug)}/reviews`, {
           method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
           body: JSON.stringify(payload)
         }),
       async () => {
@@ -258,7 +259,7 @@ export const api = {
           rating: Math.min(5, Math.max(1, Number(payload?.rating) || 5)),
           comment: payload?.comment || '',
           photoUrl: payload?.photoUrl || '',
-          verified: false,
+          verified: true,
           createdAt: new Date().toISOString()
         };
         const updated = [nextReview, ...readStaticReviews(slug)];
@@ -269,16 +270,18 @@ export const api = {
         };
       }
     ),
-  subscribeStockWaitlist: (slug, contact) =>
+  subscribeStockWaitlist: (slug, contact, token = '') =>
     withStaticFallback(
       () =>
         request(`/products/${encodeURIComponent(slug)}/waitlist`, {
           method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
           body: JSON.stringify({ contact })
         }),
       async () => ({
         ok: true,
-        message: 'You are on the list! We will notify you as soon as this piece restocks.'
+        alreadySubscribed: false,
+        message: `You're on the list! We'll email ${contact} as soon as this piece restocks.`
       })
     ),
   getEvents: () =>

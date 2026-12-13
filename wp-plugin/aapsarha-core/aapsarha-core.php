@@ -578,16 +578,22 @@ function aapsarha_get_product_reviews_data($product_id) {
 }
 
 function aapsarha_is_verified_buyer($product_id, $email = '', $phone = '') {
-    if ($email && function_exists('wc_customer_bought_product') && wc_customer_bought_product($email, 0, $product_id)) {
-        return true;
+    if (!function_exists('wc_get_orders')) {
+        return false;
     }
-    if ($phone && strlen($phone) === 10 && function_exists('wc_get_orders')) {
-        $orders = wc_get_orders([
-            'limit'         => 20,
-            'status'        => ['completed', 'processing'],
-            'billing_phone' => $phone,
-        ]);
+    $queries = [];
+    if ($phone && strlen($phone) === 10) {
+        $queries[] = ['limit' => 25, 'status' => ['completed'], 'billing_phone' => $phone];
+    }
+    if ($email && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $queries[] = ['limit' => 25, 'status' => ['completed'], 'billing_email' => strtolower($email)];
+    }
+    foreach ($queries as $q) {
+        $orders = wc_get_orders($q);
         foreach ((array) $orders as $order) {
+            if (method_exists($order, 'get_status') && $order->get_status() !== 'completed') {
+                continue;
+            }
             foreach ((array) $order->get_items() as $item) {
                 if ((int) $item->get_product_id() === (int) $product_id) {
                     return true;
@@ -611,18 +617,46 @@ function aapsarha_rest_create_product_review(WP_REST_Request $request) {
     if (is_wp_error($rl)) {
         return $rl;
     }
+    $auth = aapsarha_require_customer_auth($request);
+    if (is_wp_error($auth)) {
+        return $auth;
+    }
     $product = aapsarha_find_visible_product($request->get_param('slug'));
     if (is_wp_error($product)) {
         return $product;
     }
 
     $body = $request->get_json_params() ?: [];
-    $author = sanitize_text_field(wp_strip_all_tags((string) ($body['author'] ?? '')));
+    $phone = $auth['phone'];
+    $accounts = get_option('aapsarha_customer_accounts', []);
+    $account = is_array($accounts) && isset($accounts[$phone]) ? $accounts[$phone] : [];
+    $email = sanitize_email((string) ($account['email'] ?? $body['email'] ?? ''));
+
+    if (!aapsarha_is_verified_buyer($product->get_id(), $email, $phone)) {
+        return new WP_Error(
+            'not_verified_buyer',
+            'Only verified buyers whose order is delivered (completed) can review this product.',
+            ['status' => 403]
+        );
+    }
+
+    $existing_comments = function_exists('get_comments')
+        ? get_comments([
+            'post_id'    => $product->get_id(),
+            'type'       => 'review',
+            'meta_key'   => '_aapsarha_reviewer_phone',
+            'meta_value' => $phone,
+            'count'      => true,
+        ])
+        : 0;
+    if ((int) $existing_comments > 0) {
+        return new WP_Error('duplicate_review', 'You have already reviewed this product.', ['status' => 409]);
+    }
+
+    $author = sanitize_text_field(wp_strip_all_tags((string) ($body['author'] ?? $account['fullName'] ?? '')));
     $comment = sanitize_textarea_field(wp_strip_all_tags((string) ($body['comment'] ?? '')));
     $rating = isset($body['rating']) ? (int) $body['rating'] : 0;
     $raw_photo = trim((string) ($body['photoUrl'] ?? ''));
-    $email = sanitize_email((string) ($body['email'] ?? ''));
-    $phone = substr(preg_replace('/\D+/', '', (string) ($body['phone'] ?? '')), -10);
 
     if (!$author || !$comment) {
         return new WP_Error('invalid_review', 'Name and review comment are required.', ['status' => 400]);
@@ -639,7 +673,7 @@ function aapsarha_rest_create_product_review(WP_REST_Request $request) {
         }
     }
 
-    $verified = aapsarha_is_verified_buyer($product->get_id(), $email, $phone);
+    $verified = true;
     $comment_id = wp_insert_comment([
         'comment_post_ID'      => $product->get_id(),
         'comment_author'       => $author,
@@ -655,7 +689,8 @@ function aapsarha_rest_create_product_review(WP_REST_Request $request) {
     }
 
     update_comment_meta($comment_id, 'rating', $rating);
-    update_comment_meta($comment_id, 'verified', $verified ? 1 : 0);
+    update_comment_meta($comment_id, 'verified', 1);
+    update_comment_meta($comment_id, '_aapsarha_reviewer_phone', $phone);
     if ($photo_url !== '') {
         update_comment_meta($comment_id, '_aapsarha_review_photo', $photo_url);
     }
@@ -692,29 +727,23 @@ function aapsarha_rest_subscribe_stock_waitlist(WP_REST_Request $request) {
     if (is_wp_error($rl)) {
         return $rl;
     }
+    $auth = aapsarha_require_customer_auth($request);
+    if (is_wp_error($auth)) {
+        return $auth;
+    }
     $product = aapsarha_find_visible_product($request->get_param('slug'));
     if (is_wp_error($product)) {
         return $product;
     }
 
+    $phone = $auth['phone'];
+    $accounts = get_option('aapsarha_customer_accounts', []);
+    $account = is_array($accounts) && isset($accounts[$phone]) ? $accounts[$phone] : [];
     $body = $request->get_json_params() ?: [];
-    $raw_contact = trim((string) ($body['contact'] ?? ''));
-    if ($raw_contact === '') {
-        return new WP_Error('invalid_contact', 'Please enter an email address or 10-digit phone number.', ['status' => 400]);
-    }
+    $account_email = strtolower(sanitize_email((string) ($account['email'] ?? $body['contact'] ?? '')));
 
-    $is_email = (bool) filter_var($raw_contact, FILTER_VALIDATE_EMAIL);
-    if ($is_email) {
-        $normalized_contact = strtolower(sanitize_email($raw_contact));
-    } else {
-        $digits = preg_replace('/\D+/', '', $raw_contact);
-        if (strlen($digits) === 12 && strpos($digits, '91') === 0) {
-            $digits = substr($digits, 2);
-        }
-        if (!preg_match('/^\d{10}$/', $digits)) {
-            return new WP_Error('invalid_contact', 'Please enter a valid email address or 10-digit phone number.', ['status' => 400]);
-        }
-        $normalized_contact = $digits;
+    if (!$account_email || !filter_var($account_email, FILTER_VALIDATE_EMAIL)) {
+        return new WP_Error('invalid_contact', 'A valid account email is required to subscribe to restock alerts.', ['status' => 400]);
     }
 
     $waitlist = get_option('aapsarha_stock_waitlist', []);
@@ -724,26 +753,29 @@ function aapsarha_rest_subscribe_stock_waitlist(WP_REST_Request $request) {
     $key = (string) $product->get_id();
     $entries = isset($waitlist[$key]) && is_array($waitlist[$key]) ? $waitlist[$key] : [];
 
-    $exists = false;
     foreach ($entries as $entry) {
-        if (($entry['contact'] ?? '') === $normalized_contact) {
-            $exists = true;
-            break;
+        if (($entry['phone'] ?? '') === $phone || ($entry['contact'] ?? '') === $account_email) {
+            return rest_ensure_response([
+                'ok'                => true,
+                'alreadySubscribed' => true,
+                'message'           => "You're already on the notify list for this piece.",
+            ]);
         }
     }
-    if (!$exists) {
-        $entries[] = [
-            'contact'   => $normalized_contact,
-            'type'      => $is_email ? 'email' : 'phone',
-            'createdAt' => gmdate('c'),
-        ];
-        $waitlist[$key] = $entries;
-        update_option('aapsarha_stock_waitlist', $waitlist);
-    }
+
+    $entries[] = [
+        'phone'     => $phone,
+        'contact'   => $account_email,
+        'type'      => 'email',
+        'createdAt' => gmdate('c'),
+    ];
+    $waitlist[$key] = $entries;
+    update_option('aapsarha_stock_waitlist', $waitlist);
 
     return rest_ensure_response([
-        'ok'      => true,
-        'message' => "You're on the list! We'll notify you as soon as this piece restocks.",
+        'ok'                => true,
+        'alreadySubscribed' => false,
+        'message'           => "You're on the list! We'll email {$account_email} as soon as this piece restocks.",
     ]);
 }
 

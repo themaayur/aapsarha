@@ -22,12 +22,17 @@ export const useAuthStore = create(
       token: null,
       orders: [],
       wishlist: [],
+      notifiedProductIds: [],
 
       login: ({ fullName, phone, email, address, city, state, pincode, token }) => {
         const cleanPhone = String(phone || '').replace(/\D+/g, '').slice(-10);
         const existing = get().user;
+        const isDifferentUser = Boolean(existing?.phone && cleanPhone && existing.phone !== cleanPhone);
         set({
           token: token || get().token || null,
+          orders: isDifferentUser ? [] : get().orders,
+          wishlist: isDifferentUser ? [] : get().wishlist,
+          notifiedProductIds: isDifferentUser ? [] : get().notifiedProductIds,
           user: {
             fullName: (fullName || existing?.fullName || 'Aapsarha Guest').trim(),
             phone: cleanPhone || existing?.phone || '',
@@ -38,6 +43,14 @@ export const useAuthStore = create(
             pincode: pincode ?? existing?.pincode ?? ''
           }
         });
+      },
+
+      markProductNotified: (productId) => {
+        if (!productId) return;
+        const current = get().notifiedProductIds || [];
+        if (!current.includes(productId)) {
+          set({ notifiedProductIds: [...current, productId] });
+        }
       },
 
       updateProfile: (updates) => {
@@ -114,7 +127,7 @@ export const useAuthStore = create(
         set({ wishlist: Array.from(byId.values()) });
       },
 
-      logout: () => set({ user: null, token: null })
+      logout: () => set({ user: null, token: null, orders: [], wishlist: [], notifiedProductIds: [] })
     }),
     {
       name: 'aapsarha-auth-storage',

@@ -101,6 +101,7 @@ class WC_Order_Item_Shipping {
 class MockOrder {
     public $id = 9001;
     public $items = [];
+    public $mock_items = [];
     public $shipping = 0;
     public $discount = 0;
     public $status = 'pending';
@@ -131,7 +132,7 @@ class MockOrder {
         foreach ($this->items as $it) $sub += $it['p']->get_price() * $it['q'];
         return max(0, $sub - $this->discount) + $this->shipping;
     }
-    public function get_items() { return []; }
+    public function get_items() { return $this->mock_items; }
     public function get_billing_phone() { return $this->billing['phone'] ?? '9876543210'; }
     public function get_billing_first_name() { return $this->billing['first_name'] ?? 'Aditi'; }
     public function get_billing_last_name() { return $this->billing['last_name'] ?? ''; }
@@ -272,7 +273,7 @@ assert_true(aapsarha_is_product_visible_on_website(new MockProduct(['id' => 1, '
 
 // 9. Email OTP auth (send, cooldown, wrong OTP, verify + phone-email lock), profile sync, IDOR protection, orderKey, legacy cleanup & rate limit
 if (!function_exists('wc_get_orders')) {
-    function wc_get_orders($args = []) { return []; }
+    function wc_get_orders($args = []) { return $GLOBALS['__mock_wc_orders'] ?? []; }
 }
 $unauth_orders = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210']));
 assert_true(is_wp_error($unauth_orders) && $unauth_orders->code === 'unauthorized', 'blocks unauthenticated customer orders');
@@ -409,49 +410,81 @@ assert_true($max_coupon['valid'] === false, 'rejects usage-limit-reached coupon'
 
 assert_true(count($GLOBALS['__reduced_orders']) >= 1, 'reduces WC stock levels on COD order');
 
-// 11. Product Reviews (GET, POST validation, photoUrl, verified buyer)
+// 11. Product Reviews (auth required, completed-only verified buyer, photoUrl, duplicate guard)
 $rev_missing = aapsarha_rest_get_product_reviews(new WP_REST_Request(['slug' => 'unknown-item']));
 assert_true(is_wp_error($rev_missing) && $rev_missing->code === 'not_found', 'returns 404 for unknown product reviews');
 
 $rev_empty = aapsarha_rest_get_product_reviews(new WP_REST_Request(['slug' => 'bloom-charm-necklace']));
 assert_true($rev_empty->data['totalReviews'] === 0 && $rev_empty->data['averageRating'] === 0, 'returns empty reviews initially');
 
-$rev_bad_rating = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
+$rev_unauth = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
     'author' => 'Ananya',
-    'rating' => 6,
+    'rating' => 5,
     'comment' => 'Great!'
 ]));
+assert_true(is_wp_error($rev_unauth) && $rev_unauth->code === 'unauthorized', 'blocks unauthenticated product review');
+
+$auth_hdr = ['authorization' => 'Bearer ' . $verify_res->data['token']];
+
+// Order still processing -> rejected
+$processing_order = new MockOrder();
+$processing_order->id = 9101;
+$processing_order->status = 'processing';
+$processing_order->mock_items = [new class {
+    public function get_product_id() { return 6322; }
+}];
+$GLOBALS['__mock_wc_orders'] = [$processing_order];
+$rev_processing = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
+    'author' => 'Aditi',
+    'rating' => 5,
+    'comment' => 'Still in transit!'
+], '', $auth_hdr));
+assert_true(is_wp_error($rev_processing) && $rev_processing->code === 'not_verified_buyer', 'rejects review while order is still processing');
+
+// Order completed -> allowed
+$completed_order = new MockOrder();
+$completed_order->id = 9102;
+$completed_order->status = 'completed';
+$completed_order->mock_items = [new class {
+    public function get_product_id() { return 6322; }
+}];
+$GLOBALS['__mock_wc_orders'] = [$completed_order];
+
+$rev_bad_rating = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
+    'author' => 'Aditi',
+    'rating' => 6,
+    'comment' => 'Great!'
+], '', $auth_hdr));
 assert_true(is_wp_error($rev_bad_rating) && $rev_bad_rating->code === 'invalid_rating', 'rejects out-of-range rating');
 
 $rev_bad_photo = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
-    'author' => 'Ananya',
+    'author' => 'Aditi',
     'rating' => 5,
     'comment' => 'Great!',
     'photoUrl' => 'javascript:alert(1)'
-]));
+], '', $auth_hdr));
 assert_true(is_wp_error($rev_bad_photo) && $rev_bad_photo->code === 'invalid_photo_url', 'rejects non-http photoUrl');
 
 $rev_ok = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
-    'author' => 'Ananya',
+    'author' => 'Aditi',
     'rating' => 5,
     'comment' => 'Still shiny after daily wear!',
-    'photoUrl' => 'https://aapsarha.com/wp-content/uploads/review.jpg',
-    'email' => 'verified@example.com'
-]));
-assert_true($rev_ok->status === 201 && $rev_ok->data['review']['verified'] === true && $rev_ok->data['review']['photoUrl'] === 'https://aapsarha.com/wp-content/uploads/review.jpg' && $rev_ok->data['totalReviews'] === 1 && $rev_ok->data['averageRating'] == 5, 'creates verified product review with photo');
+    'photoUrl' => 'https://aapsarha.com/wp-content/uploads/review.jpg'
+], '', $auth_hdr));
+assert_true($rev_ok->status === 201 && $rev_ok->data['review']['verified'] === true && $rev_ok->data['review']['photoUrl'] === 'https://aapsarha.com/wp-content/uploads/review.jpg' && $rev_ok->data['totalReviews'] === 1 && $rev_ok->data['averageRating'] == 5, 'creates verified product review with photo after completed order');
 
 $rev_list = aapsarha_rest_get_product_reviews(new WP_REST_Request(['slug' => 'bloom-charm-necklace']));
-assert_true($rev_list->data['totalReviews'] === 1 && $rev_list->data['reviews'][0]['author'] === 'Ananya', 'fetches saved product reviews');
+assert_true($rev_list->data['totalReviews'] === 1 && $rev_list->data['reviews'][0]['author'] === 'Aditi', 'fetches saved product reviews');
 
-// 12. Back-in-Stock Waitlist (validation, deduplication, stock notification)
-$wl_bad = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'invalid']));
-assert_true(is_wp_error($wl_bad) && $wl_bad->code === 'invalid_contact', 'rejects invalid waitlist contact');
+// 12. Back-in-Stock Waitlist (auth required, uses account email, once per account, stock notification)
+$wl_unauth = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'guest@example.com']));
+assert_true(is_wp_error($wl_unauth) && $wl_unauth->code === 'unauthorized', 'blocks unauthenticated waitlist subscription');
 
-$wl_email = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'Ananya@Example.com']));
-$wl_dup = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'ananya@example.com']));
-$wl_phone = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => '+91 9876543210']));
-assert_true($wl_email->data['ok'] === true && $wl_dup->data['ok'] === true && $wl_phone->data['ok'] === true, 'accepts email and 10-digit phone for waitlist');
-assert_true(count($GLOBALS['__options']['aapsarha_stock_waitlist']['6304']) === 2, 'deduplicates waitlist contacts per product');
+$wl_email = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], [], '', $auth_hdr));
+$wl_dup = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], [], '', $auth_hdr));
+assert_true($wl_email->data['ok'] === true && $wl_email->data['alreadySubscribed'] === false, 'subscribes account email to waitlist');
+assert_true($wl_dup->data['ok'] === true && $wl_dup->data['alreadySubscribed'] === true, 'prevents duplicate waitlist subscription per account');
+assert_true(count($GLOBALS['__options']['aapsarha_stock_waitlist']['6304']) === 1, 'stores one waitlist entry per account per product');
 
 $mails_before = count($GLOBALS['__mails']);
 aapsarha_notify_stock_waitlist(6304, 'instock');

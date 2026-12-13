@@ -795,7 +795,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('renders Back-in-Stock Notify Me on sold-out PDP and Customer Reviews with Write a Review form', async () => {
+  it('enforces account-only Notify Me once per account and completed-order verified Reviews on PDP', async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
       'fetch',
@@ -819,7 +819,8 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       })
     );
 
-    render(
+    // 1. Logged-out visitor: Notify Me prompts to sign in, and Write a Review is hidden
+    const { unmount } = render(
       <MemoryRouter initialEntries={['/product/sold-out-locket']}>
         <AppRoutes />
       </MemoryRouter>
@@ -829,19 +830,68 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       expect(screen.getByText(/Restocking Soon — Get notified first/i)).toBeInTheDocument();
     });
 
-    const waitlistInput = screen.getByLabelText(/Email or WhatsApp\/Phone for restock notification/i);
-    await user.type(waitlistInput, 'ananya@example.com');
     await user.click(screen.getByRole('button', { name: /Notify Me/i }));
+    expect(screen.getByText(/Sign in with your account email to get restock alerts/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Write a Review/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Sign in to review delivered purchases/i)).toBeInTheDocument();
+    unmount();
 
+    // 2. Logged-in user with only a 'processing' order -> can Notify Me once using account email, still cannot review
+    useAuthStore.setState({
+      user: { fullName: 'Meera P.', phone: '9876543210', email: 'meera@example.com' },
+      token: 'tok-123',
+      orders: [
+        {
+          orderId: 'AAP-501',
+          status: 'processing',
+          items: [{ id: MOCK_PRODUCTS[0].id, title: MOCK_PRODUCTS[0].title, quantity: 1 }]
+        }
+      ],
+      notifiedProductIds: []
+    });
+
+    const firstAuthRender = render(
+      <MemoryRouter initialEntries={['/product/sold-out-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Notify Me/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Notify Me/i }));
     await waitFor(() => {
       expect(screen.getByText(/You are on the list/i)).toBeInTheDocument();
     });
+    expect(screen.queryByRole('button', { name: /Notify Me/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Write a Review/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only verified buyers with delivered orders can write a review/i)).toBeInTheDocument();
+    firstAuthRender.unmount();
 
-    // Customer Reviews section & Write a Review
-    expect(screen.getByText('Verified Customer Love')).toBeInTheDocument();
+    // 3. Logged-in user with a 'completed' order -> Write a Review is unlocked and submits
+    useAuthStore.setState({
+      orders: [
+        {
+          orderId: 'AAP-502',
+          status: 'completed',
+          items: [{ id: MOCK_PRODUCTS[0].id, title: MOCK_PRODUCTS[0].title, quantity: 1 }]
+        }
+      ]
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/product/sold-out-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Write a Review/i })).toBeInTheDocument();
+    });
     expect(screen.getByText('Rhea K.')).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /Write a Review/i }));
-    await user.type(screen.getByPlaceholderText(/e\.g\. Ananya S\./i), 'Meera P.');
     await user.type(screen.getByPlaceholderText(/Share how it looks/i), 'Gorgeous golden sheen!');
     await user.click(screen.getByRole('button', { name: /Submit Review/i }));
 

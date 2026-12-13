@@ -34,7 +34,7 @@ export default function CheckoutPage() {
   const isBuyNow = Boolean(buyNowItem);
   const { items: cartItems, couponCode, discount, applyCouponState, clearCoupon, clearCart, syncCartWithCatalog } = useCartStore();
   const items = isBuyNow ? [buyNowItem] : cartItems;
-  const { user, login, updateProfile, addOrder } = useAuthStore();
+  const { user, login, updateProfile, addOrder, mergeOrders, mergeWishlist } = useAuthStore();
   const { subtotal, shipping, total } = computeTotals(items, discount);
 
   const [form, setForm] = useState({
@@ -181,7 +181,22 @@ export default function CheckoutPage() {
         otp: cleanOtp
       });
       const loggedUser = res?.user || { fullName: otpForm.fullName.trim(), phone: digits, email };
-      login({ ...loggedUser, token: res?.token || 'local-session' });
+      const sessionToken = res?.token || 'local-session';
+      login({ ...loggedUser, token: sessionToken });
+      if (loggedUser.phone && sessionToken !== 'local-session') {
+        api.getCustomerOrders(loggedUser.phone, sessionToken).then((oRes) => {
+          if (Array.isArray(oRes?.orders) && oRes.orders.length > 0) mergeOrders(oRes.orders);
+        }).catch(() => {});
+        api.getCustomerWishlist(loggedUser.phone, sessionToken).then((wRes) => {
+          if (Array.isArray(wRes?.wishlist)) {
+            mergeWishlist(wRes.wishlist);
+            const merged = useAuthStore.getState().wishlist;
+            if (merged.length > wRes.wishlist.length && typeof api.saveCustomerWishlist === 'function') {
+              api.saveCustomerWishlist(loggedUser.phone, merged, sessionToken).catch(() => {});
+            }
+          }
+        }).catch(() => {});
+      }
       setForm((prev) => ({
         fullName: loggedUser.fullName || prev.fullName || '',
         phone: loggedUser.phone || digits,

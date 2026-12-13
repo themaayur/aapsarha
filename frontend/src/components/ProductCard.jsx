@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Gem, Flower2, Heart, Minus, Plus } from 'lucide-react';
+import { Sparkles, Gem, Flower2, Heart, Minus, Plus, Bell } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { assetUrl } from '../lib/api';
+import { api, assetUrl } from '../lib/api';
 import { getColorHex, resolveVariantImage } from '../lib/colors';
 import SmartImage from './SmartImage';
 
@@ -22,10 +22,16 @@ export default function ProductCard({ product }) {
   const items = useCartStore((s) => s.items);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
+  const notifiedProductIds = useAuthStore((s) => s.notifiedProductIds || []);
+  const markProductNotified = useAuthStore((s) => s.markProductNotified);
   const [loginHint, setLoginHint] = useState(false);
+  const [notifyPrompt, setNotifyPrompt] = useState('');
+  const [notifying, setNotifying] = useState(false);
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+  const isNotified = notifiedProductIds.includes(product.id);
 
   const variationColors = (product.colors || []).filter((c) => c && c.toLowerCase() !== 'default');
   const activeColor = variationColors[selectedColorIdx] || product.colors?.[0] || 'Default';
@@ -184,17 +190,54 @@ export default function ProductCard({ product }) {
               <Plus className="w-3 h-3" />
             </button>
           </div>
+        ) : inStock ? (
+          <button
+            type="button"
+            onClick={() => addItem(product, 1, activeColor, { openDrawer: false })}
+            className="px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all shrink-0"
+          >
+            + Add
+          </button>
         ) : (
           <button
             type="button"
-            disabled={!inStock}
-            onClick={() => addItem(product, 1, activeColor, { openDrawer: false })}
-            className="px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95 text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+            disabled={notifying || isNotified}
+            onClick={async () => {
+              if (!user || !user.email) {
+                setNotifyPrompt('login');
+                setTimeout(() => setNotifyPrompt(''), 4000);
+                return;
+              }
+              if (isNotified || notifying) return;
+              setNotifying(true);
+              try {
+                await api.subscribeStockWaitlist(product.slug, user.email, token);
+                markProductNotified(product.id);
+              } catch {
+                // Keep quiet on transient error
+              } finally {
+                setNotifying(false);
+              }
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg border text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all shrink-0 ${
+              isNotified
+                ? 'border-[#C5A87E] bg-[#FAF8F5] text-[#111111] cursor-default'
+                : 'border-[#E8E3D8] bg-[#F8F6F0] text-[#111111] hover:bg-[#111111] hover:text-[#F8F6F0] hover:border-[#111111] active:scale-95'
+            }`}
           >
-            {inStock ? '+ Add' : 'Restocking'}
+            <Bell className="w-3 h-3" />
+            <span>{isNotified ? 'Notified ✓' : notifying ? '...' : 'Notify Me'}</span>
           </button>
         )}
       </div>
+      {notifyPrompt === 'login' && (
+        <div className="px-3 sm:px-4 pb-2.5 flex items-center justify-between gap-2 text-[11px] text-[#6B6560]">
+          <span>Sign in to get restock alerts</span>
+          <Link to="/account" className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0">
+            Sign In →
+          </Link>
+        </div>
+      )}
     </article>
   );
 }

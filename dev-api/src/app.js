@@ -219,12 +219,28 @@ export function createApp() {
 
     const cleanPhone = normalizePhone(phone || '');
     const cleanEmail = sanitizeText(email, 120).toLowerCase();
+    const reviewerKey = cleanPhone.length === 10 ? cleanPhone : cleanEmail;
+    if (!reviewerKey) {
+      return res.status(401).json({ error: 'Please sign in to write a review.' });
+    }
+
     const verified = orders.some(
       (o) =>
+        o.status === 'completed' &&
         o.items?.some((item) => item.id === product.id) &&
         ((cleanPhone.length === 10 && o.customer?.phone === cleanPhone) ||
           (cleanEmail && o.customer?.email?.toLowerCase() === cleanEmail))
     );
+    if (!verified) {
+      return res.status(403).json({
+        error: 'Only verified buyers whose order is delivered (completed) can review this product.'
+      });
+    }
+
+    const existing = reviewsByProductId.get(product.id) || [];
+    if (existing.some((r) => r.reviewerKey && r.reviewerKey === reviewerKey)) {
+      return res.status(409).json({ error: 'You have already reviewed this product.' });
+    }
 
     const review = {
       id: ++nextReviewId,
@@ -232,11 +248,11 @@ export function createApp() {
       rating: numericRating,
       comment: cleanComment,
       photoUrl: cleanPhotoUrl,
-      verified,
+      verified: true,
+      reviewerKey,
       createdAt: new Date().toISOString()
     };
 
-    const existing = reviewsByProductId.get(product.id) || [];
     const updated = [review, ...existing];
     reviewsByProductId.set(product.id, updated);
     const stats = buildReviewStats(updated);
@@ -255,36 +271,31 @@ export function createApp() {
     }
 
     const rawContact = String(req.body?.contact || '').trim();
-    if (!rawContact) {
-      return res.status(400).json({ error: 'Please enter an email address or 10-digit phone number.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawContact)) {
+      return res.status(400).json({ error: 'Please sign in with a valid account email to get notified.' });
     }
-
-    let normalizedContact = '';
-    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawContact);
-    if (isEmail) {
-      normalizedContact = rawContact.toLowerCase();
-    } else {
-      const digits = rawContact.replace(/\D+/g, '');
-      const tenDigits = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-      if (!/^\d{10}$/.test(tenDigits)) {
-        return res.status(400).json({ error: 'Please enter a valid email address or 10-digit phone number.' });
-      }
-      normalizedContact = tenDigits;
-    }
+    const normalizedContact = rawContact.toLowerCase();
 
     const list = waitlistByProductId.get(product.id) || [];
-    if (!list.some((entry) => entry.contact === normalizedContact)) {
-      list.push({
-        contact: normalizedContact,
-        type: isEmail ? 'email' : 'phone',
-        createdAt: new Date().toISOString()
+    if (list.some((entry) => entry.contact === normalizedContact)) {
+      return res.json({
+        ok: true,
+        alreadySubscribed: true,
+        message: "You're already on the notify list for this piece."
       });
-      waitlistByProductId.set(product.id, list);
     }
+
+    list.push({
+      contact: normalizedContact,
+      type: 'email',
+      createdAt: new Date().toISOString()
+    });
+    waitlistByProductId.set(product.id, list);
 
     res.json({
       ok: true,
-      message: "You're on the list! We'll notify you as soon as this piece restocks."
+      alreadySubscribed: false,
+      message: `You're on the list! We'll email ${normalizedContact} as soon as this piece restocks.`
     });
   });
 
