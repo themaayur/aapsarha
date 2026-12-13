@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { api, assetUrl, prefetchCatalog } from '../lib/api';
+import { usePageMeta } from '../lib/usePageMeta';
 import TrustStrip from '../components/TrustStrip';
 import ProductCard from '../components/ProductCard';
 import InstagramFeed from '../components/InstagramFeed';
@@ -10,6 +11,11 @@ import SmartImage from '../components/SmartImage';
 const QUICK_CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain'];
 
 export default function HomePage() {
+  usePageMeta({
+    title: 'Aapsarha — Everyday Premium Jewelry',
+    description:
+      'Shop Aapsarha Jewelry — anti-tarnish, waterproof everyday premium jewelry crafted in stainless steel.'
+  });
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
 

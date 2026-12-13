@@ -139,4 +139,75 @@ describe('Aapsarha Dev API', () => {
     expect(res.body.profileUrl).toContain('instagram.com/aapsarha');
     expect(Array.isArray(res.body.items)).toBe(true);
   });
+
+  it('returns seeded product reviews and allows submitting a new review', async () => {
+    const app = createApp();
+
+    const missing = await request(app).get('/api/products/unknown-piece/reviews');
+    expect(missing.status).toBe(404);
+
+    const initial = await request(app).get('/api/products/bloom-charm-necklace/reviews');
+    expect(initial.status).toBe(200);
+    expect(initial.body.totalReviews).toBe(3);
+    expect(initial.body.averageRating).toBe(4.7);
+    expect(initial.body.reviews[0]).toHaveProperty('author');
+
+    const badRating = await request(app)
+      .post('/api/products/bloom-charm-necklace/reviews')
+      .send({ author: 'Tara', rating: 7, comment: 'Lovely' });
+    expect(badRating.status).toBe(400);
+
+    const created = await request(app)
+      .post('/api/products/bloom-charm-necklace/reviews')
+      .send({
+        author: 'Tara',
+        rating: 5,
+        comment: 'Zero tarnish even after wearing to Goa!',
+        photoUrl: 'https://aapsarha.com/wp-content/uploads/tara.jpg'
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.review.author).toBe('Tara');
+    expect(created.body.review.photoUrl).toBe('https://aapsarha.com/wp-content/uploads/tara.jpg');
+    expect(created.body.totalReviews).toBe(4);
+    expect(created.body.averageRating).toBe(4.8);
+  });
+
+  it('validates and deduplicates back-in-stock waitlist subscriptions', async () => {
+    const app = createApp();
+
+    const invalid = await request(app)
+      .post('/api/products/victorian-bloom-locket/waitlist')
+      .send({ contact: 'not-valid' });
+    expect(invalid.status).toBe(400);
+
+    const emailRes = await request(app)
+      .post('/api/products/victorian-bloom-locket/waitlist')
+      .send({ contact: 'aditi@example.com' });
+    expect(emailRes.status).toBe(200);
+    expect(emailRes.body.ok).toBe(true);
+
+    const phoneRes = await request(app)
+      .post('/api/products/victorian-bloom-locket/waitlist')
+      .send({ contact: '+91 9876543210' });
+    expect(phoneRes.status).toBe(200);
+    expect(phoneRes.body.ok).toBe(true);
+  });
+
+  it('sanitizes and truncates optional giftNote on checkout', async () => {
+    const app = createApp();
+    const longNote = '<i>Happy Anniversary!</i> ' + 'X'.repeat(180);
+
+    const res = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'razorpay',
+        giftNote: longNote
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.order.giftNote.length).toBe(150);
+    expect(res.body.order.giftNote).not.toContain('<i>');
+  });
 });

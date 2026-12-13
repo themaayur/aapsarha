@@ -1,3 +1,5 @@
+import { usePageMeta } from '../lib/usePageMeta';
+
 const POLICIES = {
   about: {
     title: 'About Aapsarha',
@@ -46,6 +48,10 @@ const POLICIES = {
 
 export default function PolicyPage({ type = 'about' }) {
   const doc = POLICIES[type] || POLICIES.about;
+  usePageMeta({
+    title: `${doc.title} — Aapsarha`,
+    description: doc.paragraphs[0]
+  });
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">

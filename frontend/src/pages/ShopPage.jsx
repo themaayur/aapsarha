@@ -5,6 +5,7 @@ import { Search, SlidersHorizontal, X, Check } from 'lucide-react';
 import { api, getCachedProductsSync } from '../lib/api';
 import { getColorHex } from '../lib/colors';
 import { useBodyScrollLock } from '../lib/useBodyScrollLock';
+import { usePageMeta } from '../lib/usePageMeta';
 import ProductCard from '../components/ProductCard';
 
 const CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain', 'Hoops', 'Tops'];
@@ -48,6 +49,11 @@ export default function ShopPage() {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   useBodyScrollLock(drawerOpen);
+  usePageMeta({
+    title: category && category !== 'All' ? `${category} — Shop Aapsarha` : 'Shop All Jewelry — Aapsarha',
+    description:
+      'Explore Aapsarha anti-tarnish, waterproof necklaces, earrings, chains, hoops, and tops.'
+  });
 
   const [allProducts, setAllProducts] = useState(cachedCatalog || []);
   const [loading, setLoading] = useState(!cachedCatalog);

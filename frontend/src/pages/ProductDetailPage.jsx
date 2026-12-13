@@ -1,12 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { Minus, Plus, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Minus, Plus, Heart, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Star, Bell, Check } from 'lucide-react';
 import { api, assetUrl, getCachedProductsSync } from '../lib/api';
 import { getColorHex, resolveVariantImage } from '../lib/colors';
+import { usePageMeta } from '../lib/usePageMeta';
 import { useCartStore } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import ProductCard, { CategoryVisual } from '../components/ProductCard';
 import SmartImage from '../components/SmartImage';
+
+function getDimensionsCopy(category = '') {
+  const c = String(category).toLowerCase();
+  if (c.includes('necklace') || c.includes('locket') || c.includes('pendant') || c.includes('chain')) {
+    return 'Chain length: ~40–45 cm (16–18 in) with a 5 cm adjustable extender. Featherlight drape designed for solo wear or effortless layering.';
+  }
+  if (c.includes('earring') || c.includes('hoop') || c.includes('stud')) {
+    return 'Drop / hoop diameter: ~1.5–3.0 cm. Ultra-lightweight silhouette with a secure, hypoallergenic post for comfortable all-day wear.';
+  }
+  if (c.includes('bracelet') || c.includes('bangle') || c.includes('cuff')) {
+    return 'Inner circumference: ~16–19 cm with an adjustable clasp or flexible open-cuff fit suited to most wrist sizes.';
+  }
+  if (c.includes('ring')) {
+    return 'Standard Indian sizes 12–16 (approx. 16.5–17.8 mm inner diameter) or gently adjustable open-band fit for everyday comfort.';
+  }
+  return 'Thoughtfully proportioned for everyday comfort with an adjustable fit where applicable.';
+}
+
+function StarRating({ rating, size = 'w-3.5 h-3.5' }) {
+  const rounded = Math.round(Number(rating) || 0);
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${rating} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star
+          key={n}
+          className={`${size} ${n <= rounded ? 'fill-[#C5A87E] text-[#C5A87E]' : 'text-[#D8D1C5]'}`}
+        />
+      ))}
+    </span>
+  );
+}
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -34,6 +66,40 @@ export default function ProductDetailPage() {
   const [error, setError] = useState('');
   const [wishlistPrompt, setWishlistPrompt] = useState(false);
   const touchStartRef = useRef({ x: 0, y: 0 });
+  const swipedRef = useRef(false);
+
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
+
+  const [waitlistContact, setWaitlistContact] = useState(user?.email || user?.phone || '');
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistMessage, setWaitlistMessage] = useState('');
+  const [waitlistError, setWaitlistError] = useState('');
+
+  const [reviews, setReviews] = useState([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewAuthor, setReviewAuthor] = useState(user?.fullName || '');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewPhotoUrl, setReviewPhotoUrl] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [reviewSuccess, setReviewSuccess] = useState('');
+
+  usePageMeta(
+    product
+      ? {
+          title: `${product.title} (₹${product.price}) — Aapsarha`,
+          description: product.description || undefined,
+          image: product.image ? assetUrl(product.image) : undefined
+        }
+      : {
+          title: error ? 'Piece Not Found — Aapsarha' : undefined
+        }
+  );
 
   useEffect(() => {
     let active = true;
@@ -61,6 +127,14 @@ export default function ProductDetailPage() {
     setError('');
     setQuantity(1);
     setWishlistPrompt(false);
+    setLightboxOpen(false);
+    setLightboxZoomed(false);
+    setWaitlistMessage('');
+    setWaitlistError('');
+    setWaitlistContact(user?.email || user?.phone || '');
+    setShowReviewForm(false);
+    setReviewError('');
+    setReviewSuccess('');
 
     api
       .getProductBySlug(slug)
@@ -88,6 +162,67 @@ export default function ProductDetailPage() {
       active = false;
     };
   }, [slug, location.state]);
+
+  useEffect(() => {
+    let active = true;
+    setReviewsLoading(true);
+    api
+      .fetchProductReviews(slug)
+      .then((data) => {
+        if (!active) return;
+        setReviews(Array.isArray(data?.reviews) ? data.reviews : []);
+        setAverageRating(Number(data?.averageRating) || 0);
+        setTotalReviews(Number(data?.totalReviews) || 0);
+      })
+      .catch(() => {
+        if (!active) return;
+        setReviews([]);
+        setAverageRating(0);
+        setTotalReviews(0);
+      })
+      .finally(() => {
+        if (active) setReviewsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  const galleryImages = product
+    ? Array.from(new Set((product.image ? [product.image] : []).concat(product.gallery || [])))
+    : [];
+  const activeImgIdx = Math.max(0, galleryImages.indexOf(activeImage));
+  const showPrevImage = () => {
+    if (galleryImages.length <= 1) return;
+    const prevIdx = (activeImgIdx - 1 + galleryImages.length) % galleryImages.length;
+    setActiveImage(galleryImages[prevIdx]);
+  };
+  const showNextImage = () => {
+    if (galleryImages.length <= 1) return;
+    const nextIdx = (activeImgIdx + 1) % galleryImages.length;
+    setActiveImage(galleryImages[nextIdx]);
+  };
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+        setLightboxZoomed(false);
+      } else if (e.key === 'ArrowLeft') {
+        showPrevImage();
+      } else if (e.key === 'ArrowRight') {
+        showNextImage();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [lightboxOpen, activeImgIdx, galleryImages.length]);
 
   if (loading && !product) {
     return (
@@ -152,20 +287,66 @@ export default function ProductDetailPage() {
     });
   };
 
-  const galleryImages = Array.from(
-    new Set((product.image ? [product.image] : []).concat(product.gallery || []))
-  );
-  const activeImgIdx = Math.max(0, galleryImages.indexOf(activeImage));
-  const showPrevImage = () => {
-    if (galleryImages.length <= 1) return;
-    const prevIdx = (activeImgIdx - 1 + galleryImages.length) % galleryImages.length;
-    setActiveImage(galleryImages[prevIdx]);
+  const handleWaitlistSubmit = async (e) => {
+    e.preventDefault();
+    const contact = waitlistContact.trim();
+    if (!contact) {
+      setWaitlistError('Please enter your email or 10-digit WhatsApp/phone number.');
+      return;
+    }
+    setWaitlistError('');
+    setWaitlistSubmitting(true);
+    try {
+      const res = await api.subscribeStockWaitlist(product.slug, contact);
+      setWaitlistMessage(res?.message || 'You are on the list! We will notify you as soon as this piece restocks.');
+    } catch (err) {
+      setWaitlistError(err.message || 'Unable to subscribe right now. Please try again.');
+    } finally {
+      setWaitlistSubmitting(false);
+    }
   };
-  const showNextImage = () => {
-    if (galleryImages.length <= 1) return;
-    const nextIdx = (activeImgIdx + 1) % galleryImages.length;
-    setActiveImage(galleryImages[nextIdx]);
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    const author = reviewAuthor.trim();
+    const comment = reviewComment.trim();
+    if (!author) {
+      setReviewError('Please enter your name.');
+      return;
+    }
+    if (!comment) {
+      setReviewError('Please write a short review comment.');
+      return;
+    }
+    setReviewError('');
+    setReviewSubmitting(true);
+    try {
+      const res = await api.submitProductReview(product.slug, {
+        author,
+        rating: reviewRating,
+        comment,
+        photoUrl: reviewPhotoUrl.trim() || undefined,
+        email: user?.email,
+        phone: user?.phone
+      });
+      if (res?.review) {
+        setReviews((prev) => [res.review, ...prev]);
+      }
+      if (res?.averageRating !== undefined) setAverageRating(Number(res.averageRating) || 0);
+      if (res?.totalReviews !== undefined) setTotalReviews(Number(res.totalReviews) || 0);
+      setReviewComment('');
+      setReviewPhotoUrl('');
+      setReviewRating(5);
+      setShowReviewForm(false);
+      setReviewSuccess('Thank you! Your review has been published.');
+    } catch (err) {
+      setReviewError(err.message || 'Unable to submit review. Please try again.');
+    } finally {
+      setReviewSubmitting(false);
+    }
   };
+
+  const reviewPhotos = reviews.filter((r) => Boolean(r.photoUrl));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 lg:pb-12 space-y-12">
@@ -183,34 +364,56 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-7 space-y-4">
           <div
             onTouchStart={(e) => {
+              swipedRef.current = false;
               const t = e.changedTouches?.[0];
               if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
             }}
             onTouchEnd={(e) => {
-              if (galleryImages.length <= 1) return;
               const t = e.changedTouches?.[0];
               if (!t) return;
               const dx = t.clientX - touchStartRef.current.x;
               const dy = t.clientY - touchStartRef.current.y;
-              if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+              if (Math.abs(dx) >= 10) {
+                swipedRef.current = true;
+              }
+              if (galleryImages.length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
                 if (dx < 0) showNextImage();
                 else showPrevImage();
               }
             }}
-            className="relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden touch-pan-y select-none"
+            onClick={() => {
+              if (swipedRef.current) {
+                swipedRef.current = false;
+                return;
+              }
+              if (!activeImage) return;
+              setLightboxZoomed(false);
+              setLightboxOpen(true);
+            }}
+            className={`relative bg-gradient-to-b from-[#FAF8F5] to-[#F1EDE4] rounded-2xl border border-[#E8E3D8] aspect-square flex flex-col items-center justify-center overflow-hidden touch-pan-y select-none ${
+              activeImage ? 'cursor-zoom-in' : ''
+            }`}
           >
             {activeImage ? (
-              <SmartImage
-                key={activeImage}
-                src={assetUrl(activeImage)}
-                alt={product.title}
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                width={800}
-                height={800}
-                className="w-full h-full object-cover"
-              />
+              <>
+                <SmartImage
+                  key={activeImage}
+                  src={assetUrl(activeImage)}
+                  alt={product.title}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  width={800}
+                  height={800}
+                  className="w-full h-full object-cover"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/85 text-[#111111] border border-[#E8E3D8] shadow-xs flex items-center justify-center pointer-events-none"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </span>
+              </>
             ) : (
               <>
                 <CategoryVisual category={product.category} className="w-32 h-32" />
@@ -225,7 +428,10 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   aria-label="Previous product image"
-                  onClick={showPrevImage}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    showPrevImage();
+                  }}
                   className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 hover:bg-white active:scale-90 text-[#111111] border border-[#E8E3D8] shadow-md flex items-center justify-center transition-all"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -233,7 +439,10 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   aria-label="Next product image"
-                  onClick={showNextImage}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    showNextImage();
+                  }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-white/85 hover:bg-white active:scale-90 text-[#111111] border border-[#E8E3D8] shadow-md flex items-center justify-center transition-all"
                 >
                   <ChevronRight className="w-5 h-5" />
@@ -244,7 +453,10 @@ export default function ProductDetailPage() {
                       key={imgUrl}
                       type="button"
                       aria-label={`View image ${idx + 1}`}
-                      onClick={() => setActiveImage(imgUrl)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImage(imgUrl);
+                      }}
                       className={`h-1.5 rounded-full transition-all ${
                         idx === activeImgIdx ? 'w-4 bg-[#111111]' : 'w-1.5 bg-[#111111]/30'
                       }`}
@@ -413,6 +625,42 @@ export default function ProductDetailPage() {
             >
               Buy It Now (Express Checkout)
             </button>
+
+            {!inStock && (
+              <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8E3D8] space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#111111]">
+                  <Bell className="w-4 h-4 text-[#C5A87E]" />
+                  <span>Restocking Soon — Get notified first</span>
+                </div>
+                {waitlistMessage ? (
+                  <div className="flex items-start gap-2 text-xs text-[#2D6A4F] bg-white border border-[#B7E4C7] rounded-lg p-2.5">
+                    <Check className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{waitlistMessage}</span>
+                  </div>
+                ) : (
+                  <form onSubmit={handleWaitlistSubmit} className="space-y-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        aria-label="Email or WhatsApp/Phone for restock notification"
+                        value={waitlistContact}
+                        onChange={(e) => setWaitlistContact(e.target.value)}
+                        placeholder="Email or WhatsApp/Phone"
+                        className="flex-1 px-3 py-2 text-xs bg-white border border-[#D8D1C5] rounded-lg text-[#111111] placeholder:text-[#9A938C] focus:outline-none focus:border-[#111111]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={waitlistSubmitting}
+                        className="px-4 py-2 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] disabled:opacity-50 rounded-lg text-xs font-bold uppercase tracking-wider shrink-0 transition-all"
+                      >
+                        {waitlistSubmitting ? 'Saving...' : 'Notify Me'}
+                      </button>
+                    </div>
+                    {waitlistError && <p className="text-[11px] text-[#B91C1C]">{waitlistError}</p>}
+                  </form>
+                )}
+              </div>
+            )}
           </div>
 
           <p className="text-xs text-[#6B6560] border-t border-[#E8E3D8] pt-4">
@@ -420,6 +668,20 @@ export default function ProductDetailPage() {
           </p>
 
           <div className="border-t border-[#E8E3D8] pt-4 space-y-3 text-xs text-[#6B6560]">
+            <details className="border-b border-[#E8E3D8] pb-3">
+              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                Dimensions & Fit
+              </summary>
+              <p className="pt-2 leading-relaxed">{getDimensionsCopy(product.category)}</p>
+            </details>
+            <details className="border-b border-[#E8E3D8] pb-3">
+              <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                Care & Material
+              </summary>
+              <p className="pt-2 leading-relaxed">
+                Crafted in {product.material || '18K PVD gold-plated 316L stainless steel'} — hypoallergenic, nickel-free, waterproof, and sweatproof. Safe for daily wear and showers; gently rinse after saltwater or chlorine, avoid direct perfume spray, and wipe dry with a soft microfiber cloth before storing in your Aapsarha pouch.
+              </p>
+            </details>
             {product.description && (
               <details open className="border-b border-[#E8E3D8] pb-3">
                 <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
@@ -439,6 +701,204 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      <section className="border-t border-[#E8E3D8] pt-12 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-bold text-[#C5A87E] uppercase tracking-widest">
+              Customer Reviews
+            </span>
+            <h2 className="font-serif-luxury text-2xl text-[#111111]">Verified Customer Love</h2>
+            <div className="flex items-center gap-2 text-xs text-[#6B6560]">
+              <StarRating rating={averageRating || 0} />
+              <span className="font-bold text-[#111111]">
+                {totalReviews > 0 ? averageRating.toFixed(1) : '0.0'}
+              </span>
+              <span>
+                ({totalReviews} {totalReviews === 1 ? 'review' : 'reviews'})
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowReviewForm((prev) => !prev);
+              setReviewError('');
+              setReviewSuccess('');
+            }}
+            className="self-start sm:self-auto px-4 py-2.5 rounded-lg border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#F8F6F0] text-[#111111] text-xs font-bold uppercase tracking-wider transition-all"
+          >
+            {showReviewForm ? 'Cancel' : 'Write a Review'}
+          </button>
+        </div>
+
+        {reviewSuccess && (
+          <div className="p-3 rounded-lg bg-white border border-[#B7E4C7] text-xs text-[#2D6A4F] flex items-center gap-2">
+            <Check className="w-4 h-4 shrink-0" />
+            <span>{reviewSuccess}</span>
+          </div>
+        )}
+
+        {showReviewForm && (
+          <form
+            onSubmit={handleReviewSubmit}
+            className="bg-white border border-[#E8E3D8] rounded-2xl p-5 space-y-4"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
+                  Your Name
+                </label>
+                <input
+                  type="text"
+                  value={reviewAuthor}
+                  onChange={(e) => setReviewAuthor(e.target.value)}
+                  placeholder="e.g. Ananya S."
+                  className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-[#D8D1C5] rounded-lg text-[#111111] focus:outline-none focus:border-[#111111]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
+                  Rating
+                </span>
+                <div className="flex items-center gap-1.5 pt-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-label={`Rate ${star} ${star === 1 ? 'star' : 'stars'}`}
+                      onClick={() => setReviewRating(star)}
+                      className="p-1 rounded hover:bg-[#FAF8F5] transition-colors"
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          star <= reviewRating
+                            ? 'fill-[#C5A87E] text-[#C5A87E]'
+                            : 'text-[#D8D1C5]'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
+                Your Review
+              </label>
+              <textarea
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share how it looks, feels, and wears day to day..."
+                className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-[#D8D1C5] rounded-lg text-[#111111] focus:outline-none focus:border-[#111111]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#111111]">
+                Photo URL <span className="font-normal text-[#6B6560] normal-case">(optional)</span>
+              </label>
+              <input
+                type="url"
+                value={reviewPhotoUrl}
+                onChange={(e) => setReviewPhotoUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-[#D8D1C5] rounded-lg text-[#111111] focus:outline-none focus:border-[#111111]"
+              />
+            </div>
+
+            {reviewError && <p className="text-xs text-[#B91C1C]">{reviewError}</p>}
+
+            <button
+              type="submit"
+              disabled={reviewSubmitting}
+              className="px-5 py-2.5 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] disabled:opacity-50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all"
+            >
+              {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
+            </button>
+          </form>
+        )}
+
+        {reviewPhotos.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#6B6560]">
+              Customer Photos
+            </p>
+            <div className="flex items-center gap-3 overflow-x-auto pb-1">
+              {reviewPhotos.map((r) => (
+                <div
+                  key={`photo-${r.id}`}
+                  className="w-20 h-20 rounded-xl overflow-hidden border border-[#E8E3D8] bg-white shrink-0"
+                >
+                  <SmartImage
+                    src={assetUrl(r.photoUrl)}
+                    alt={`Customer photo by ${r.author}`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {reviewsLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[0, 1].map((n) => (
+              <div key={n} className="h-28 rounded-xl bg-white border border-[#E8E3D8] animate-pulse" />
+            ))}
+          </div>
+        ) : reviews.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {reviews.map((rev) => (
+              <article
+                key={rev.id}
+                className="bg-white border border-[#E8E3D8] rounded-xl p-4 space-y-2.5 flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#111111]">{rev.author}</span>
+                      {rev.verified && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E8E3D8] text-[#A68758]">
+                          Verified Buyer
+                        </span>
+                      )}
+                    </div>
+                    <StarRating rating={rev.rating} />
+                  </div>
+                  <p className="text-xs text-[#6B6560] leading-relaxed">{rev.comment}</p>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  {rev.photoUrl && (
+                    <img
+                      src={assetUrl(rev.photoUrl)}
+                      alt={`Review by ${rev.author}`}
+                      className="w-12 h-12 rounded-lg object-cover border border-[#E8E3D8]"
+                    />
+                  )}
+                  {rev.createdAt && (
+                    <span className="text-[11px] text-[#9A938C] ml-auto">
+                      {new Date(rev.createdAt).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric'
+                      })}
+                    </span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-[#6B6560] bg-[#FAF8F5] border border-[#E8E3D8] rounded-xl p-4">
+            No reviews yet. Be the first to share how you style this piece!
+          </p>
+        )}
+      </section>
 
       {(related.length > 0 || relatedLoading) && (
         <section className="border-t border-[#E8E3D8] pt-12 space-y-6">
@@ -475,6 +935,89 @@ export default function ProductDetailPage() {
           {inStock ? 'Add to Bag' : 'Out of Stock'}
         </button>
       </div>
+
+      {lightboxOpen && activeImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Product image lightbox"
+          onClick={() => {
+            setLightboxOpen(false);
+            setLightboxZoomed(false);
+          }}
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-4 right-4 z-20 flex items-center gap-2"
+          >
+            <button
+              type="button"
+              aria-label={lightboxZoomed ? 'Zoom out to 1x' : 'Zoom in to 2x'}
+              onClick={() => setLightboxZoomed((z) => !z)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-colors"
+            >
+              {lightboxZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+              <span>{lightboxZoomed ? '2x' : '1x'}</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Close lightbox"
+              onClick={() => {
+                setLightboxOpen(false);
+                setLightboxZoomed(false);
+              }}
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {galleryImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous lightbox image"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  showPrevImage();
+                }}
+                className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next lightbox image"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  showNextImage();
+                }}
+                className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </>
+          )}
+
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxZoomed((z) => !z);
+            }}
+            className={`max-w-3xl max-h-[85vh] overflow-auto flex items-center justify-center ${
+              lightboxZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
+            }`}
+          >
+            <img
+              src={assetUrl(activeImage)}
+              alt={product.title}
+              style={{ transform: lightboxZoomed ? 'scale(2)' : 'scale(1)' }}
+              className="max-h-[80vh] w-auto object-contain rounded-lg transition-transform duration-200 select-none"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

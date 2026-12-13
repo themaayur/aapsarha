@@ -57,6 +57,57 @@ const MOCK_EVENTS = [
 function mockFetchImplementation(url, options = {}) {
   const path = String(url);
 
+  if (path.includes('/reviews') && options.method === 'POST') {
+    const body = JSON.parse(options.body || '{}');
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          review: {
+            id: 'REV-901',
+            author: body.author,
+            rating: Number(body.rating),
+            comment: body.comment,
+            photoUrl: body.photoUrl || '',
+            verified: true,
+            createdAt: '2026-04-01T10:00:00Z'
+          },
+          averageRating: 4.5,
+          totalReviews: 2
+        })
+    });
+  }
+  if (path.includes('/reviews')) {
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          reviews: [
+            {
+              id: 'REV-101',
+              author: 'Rhea K.',
+              rating: 5,
+              comment: 'Wore it to work all week, zero tarnish!',
+              photoUrl: '/products/ugc-1.jpg',
+              verified: true,
+              createdAt: '2026-03-20T10:00:00Z'
+            }
+          ],
+          averageRating: 5,
+          totalReviews: 1
+        })
+    });
+  }
+  if (path.includes('/waitlist') && options.method === 'POST') {
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          ok: true,
+          message: 'You are on the list! We will notify you as soon as this piece restocks.'
+        })
+    });
+  }
   if (path.includes('/products/victorian-bloom-locket')) {
     return Promise.resolve({
       ok: true,
@@ -105,6 +156,7 @@ function mockFetchImplementation(url, options = {}) {
             status: 'confirmed_test_mode',
             paymentMethod: body.paymentMethod,
             customer: body.customer,
+            giftNote: body.giftNote || '',
             total: 499
           }
         })
@@ -684,5 +736,161 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     });
     await user.click(screen.getByText('5-Second Office Stack'));
     expect(screen.getByTestId('vertical-reel-scroller')).toBeInTheDocument();
+  });
+
+  it('supports Tap-to-Zoom lightbox, Care & Dimensions accordion, and dynamic document.title on ProductDetailPage', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options) => {
+        if (String(url).includes('/products/victorian-bloom-locket') && !String(url).includes('/reviews') && !String(url).includes('/waitlist')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                product: {
+                  ...MOCK_PRODUCTS[0],
+                  image: '/products/view-1.png',
+                  gallery: ['/products/view-2.png']
+                },
+                related: []
+              })
+          });
+        }
+        return mockFetchImplementation(url, options);
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(document.title).toBe('Victorian Bloom Locket (₹499) — Aapsarha');
+    });
+
+    // Care & Dimensions accordion
+    expect(screen.getByText('Dimensions & Fit')).toBeInTheDocument();
+    expect(screen.getByText('Care & Material')).toBeInTheDocument();
+
+    // Tap-to-Zoom lightbox opens on clicking main image
+    const mainImg = screen.getByRole('img', { name: 'Victorian Bloom Locket' });
+    await user.click(mainImg);
+    const dialog = await screen.findByRole('dialog', { name: /Product image lightbox/i });
+    expect(dialog).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Toggle 1x / 2x zoom
+    const zoomBtn = within(dialog).getByRole('button', { name: /Zoom in to 2x/i });
+    await user.click(zoomBtn);
+    expect(within(dialog).getByRole('button', { name: /Zoom out to 1x/i })).toBeInTheDocument();
+
+    // Close with Escape
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Product image lightbox/i })).not.toBeInTheDocument();
+    });
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('renders Back-in-Stock Notify Me on sold-out PDP and Customer Reviews with Write a Review form', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options) => {
+        if (String(url).includes('/products/sold-out-locket') && !String(url).includes('/reviews') && !String(url).includes('/waitlist')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                product: {
+                  ...MOCK_PRODUCTS[0],
+                  slug: 'sold-out-locket',
+                  stockStatus: 'outofstock',
+                  stockQuantity: 0
+                },
+                related: []
+              })
+          });
+        }
+        return mockFetchImplementation(url, options);
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/product/sold-out-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Restocking Soon — Get notified first/i)).toBeInTheDocument();
+    });
+
+    const waitlistInput = screen.getByLabelText(/Email or WhatsApp\/Phone for restock notification/i);
+    await user.type(waitlistInput, 'ananya@example.com');
+    await user.click(screen.getByRole('button', { name: /Notify Me/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/You are on the list/i)).toBeInTheDocument();
+    });
+
+    // Customer Reviews section & Write a Review
+    expect(screen.getByText('Verified Customer Love')).toBeInTheDocument();
+    expect(screen.getByText('Rhea K.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Write a Review/i }));
+    await user.type(screen.getByPlaceholderText(/e\.g\. Ananya S\./i), 'Meera P.');
+    await user.type(screen.getByPlaceholderText(/Share how it looks/i), 'Gorgeous golden sheen!');
+    await user.click(screen.getByRole('button', { name: /Submit Review/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Meera P.')).toBeInTheDocument();
+      expect(screen.getByText('Gorgeous golden sheen!')).toBeInTheDocument();
+    });
+  });
+
+  it('supports Checkout Gift Note, Delivery ETA, WhatsApp help link, and dynamic document.title', async () => {
+    const user = userEvent.setup();
+    useCartStore.getState().addItem(MOCK_PRODUCTS[0], 1, 'Yellow', { openDrawer: false });
+
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(document.title).toBe('Checkout — Aapsarha');
+    });
+
+    // Delivery ETA and WhatsApp help link in Order Summary
+    expect(screen.getByText(/Estimated Delivery: 3–5 business days/i)).toBeInTheDocument();
+    const waLink = screen.getByRole('link', { name: /Need help with your order\? Chat on WhatsApp/i });
+    expect(waLink.getAttribute('href')).toContain('https://wa.me/919373207697');
+
+    // Gift note checkbox + 150-char counter
+    await user.click(screen.getByLabelText(/Sending as a gift\? Add a free note/i));
+    expect(screen.getByText('0/150')).toBeInTheDocument();
+    const giftInput = screen.getByLabelText('Gift note');
+    await user.type(giftInput, 'Happy Birthday!');
+    expect(screen.getByText('15/150')).toBeInTheDocument();
+
+    // Fill shipping details & submit COD order
+    await user.type(screen.getByLabelText(/Full Name \*/i), 'Ananya Sharma');
+    await user.type(screen.getByLabelText(/Email \*/i), 'ananya@example.com');
+    await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
+    await user.type(screen.getByLabelText(/Street Address \*/i), '12 MG Road, Pune');
+    await user.type(screen.getByLabelText(/Pincode/i), '411001');
+    await user.click(screen.getByLabelText(/Cash on Delivery/i));
+
+    await user.click(screen.getAllByRole('button', { name: /Place COD Order/i })[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Thank you, Ananya Sharma!/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Happy Birthday!')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Need help with your order\? Chat on WhatsApp/i })).toBeInTheDocument();
   });
 });

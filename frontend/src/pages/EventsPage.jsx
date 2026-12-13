@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, MapPin, Phone, CheckCircle2, ArrowDown } from 'lucide-react';
 import { api } from '../lib/api';
+import { usePageMeta } from '../lib/usePageMeta';
 import DEFAULT_EVENTS from '../../public/data/events.json';
 
 export default function EventsPage() {
+  usePageMeta({
+    title: 'Pop-Up Events & Exhibitions — Aapsarha',
+    description:
+      'Visit Aapsarha Jewelry pop-up stalls and corporate flea markets across Pune, or invite us to your venue.'
+  });
   const [events, setEvents] = useState(import.meta.env.MODE === 'test' ? [] : DEFAULT_EVENTS);
   const [showStickyInvite, setShowStickyInvite] = useState(true);
   const inviteRef = useRef(null);

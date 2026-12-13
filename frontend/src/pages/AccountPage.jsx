@@ -4,9 +4,14 @@ import { User, Package, LogOut, CheckCircle2, Heart, Trash2, RefreshCw } from 'l
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
 import { api, assetUrl } from '../lib/api';
+import { usePageMeta } from '../lib/usePageMeta';
 import SmartImage from '../components/SmartImage';
 
 export default function AccountPage() {
+  usePageMeta({
+    title: 'My Account — Aapsarha',
+    description: 'Manage your Aapsarha profile, saved addresses, orders, and wishlist.'
+  });
   const { user, token, orders, wishlist = [], login, updateProfile, mergeOrders, mergeWishlist, toggleWishlist, logout } = useAuthStore();
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);

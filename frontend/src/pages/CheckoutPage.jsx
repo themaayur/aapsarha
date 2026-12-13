@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2, CreditCard, Banknote, UserCheck, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Banknote, UserCheck, X, Gift, MessageCircle, Truck } from 'lucide-react';
 import { api, assetUrl } from '../lib/api';
 import { useBodyScrollLock } from '../lib/useBodyScrollLock';
+import { usePageMeta } from '../lib/usePageMeta';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { CategoryVisual } from '../components/ProductCard';
@@ -24,6 +25,10 @@ function loadRazorpayScript() {
 }
 
 export default function CheckoutPage() {
+  usePageMeta({
+    title: 'Checkout — Aapsarha',
+    description: 'Complete your Aapsarha jewelry order with Razorpay or Cash on Delivery.'
+  });
   const location = useLocation();
   const buyNowItem = location.state?.buyNowItem || null;
   const isBuyNow = Boolean(buyNowItem);
@@ -51,6 +56,8 @@ export default function CheckoutPage() {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [isGift, setIsGift] = useState(false);
+  const [giftNote, setGiftNote] = useState('');
 
   const [showCheckoutLogin, setShowCheckoutLogin] = useState(false);
   useBodyScrollLock(showCheckoutLogin && !user);
@@ -218,12 +225,14 @@ export default function CheckoutPage() {
     }
     setError('');
     setSubmitting(true);
+    const trimmedGiftNote = isGift ? giftNote.trim().slice(0, 150) : '';
     try {
       const res = await api.checkoutOrder({
         customer: form,
         items: items.map((i) => ({ id: i.id, quantity: i.quantity, color: i.color })),
         couponCode: couponCode || '',
-        paymentMethod
+        paymentMethod,
+        giftNote: trimmedGiftNote
       });
 
       if (res.requiresPayment && res.razorpay) {
@@ -253,7 +262,12 @@ export default function CheckoutPage() {
                   razorpayPaymentId: response.razorpay_payment_id,
                   razorpaySignature: response.razorpay_signature
                 });
-                const paidOrder = { ...res.order, status: 'processing', paymentId: response.razorpay_payment_id };
+                const paidOrder = {
+                  ...res.order,
+                  status: 'processing',
+                  paymentId: response.razorpay_payment_id,
+                  giftNote: res.order?.giftNote ?? trimmedGiftNote
+                };
                 setConfirmedOrder(paidOrder);
                 addOrder(paidOrder);
                 saveAddressToProfileIfNeeded();
@@ -264,7 +278,8 @@ export default function CheckoutPage() {
                   const pendingConfirm = {
                     ...res.order,
                     status: 'payment_received_confirming',
-                    paymentId: response.razorpay_payment_id
+                    paymentId: response.razorpay_payment_id,
+                    giftNote: res.order?.giftNote ?? trimmedGiftNote
                   };
                   setConfirmedOrder(pendingConfirm);
                   addOrder(pendingConfirm);
@@ -285,8 +300,12 @@ export default function CheckoutPage() {
         return;
       }
 
-      setConfirmedOrder(res.order);
-      addOrder(res.order);
+      const finalOrder = {
+        ...res.order,
+        giftNote: res.order?.giftNote ?? trimmedGiftNote
+      };
+      setConfirmedOrder(finalOrder);
+      addOrder(finalOrder);
       saveAddressToProfileIfNeeded();
       if (!isBuyNow) clearCart();
     } catch (err) {
@@ -317,6 +336,16 @@ export default function CheckoutPage() {
             </p>
           )}
           <p className="text-sm font-bold text-[#111111]">Total Paid: ₹{confirmedOrder.total}</p>
+          {confirmedOrder.giftNote && (
+            <div className="max-w-md mx-auto text-left bg-[#FAF8F5] border border-[#E8E3D8] rounded-xl p-3.5 space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#A68758] flex items-center gap-1.5">
+                <Gift className="w-3.5 h-3.5" /> Gift Note
+              </p>
+              <p className="text-xs text-[#111111] whitespace-pre-wrap break-words">
+                {confirmedOrder.giftNote}
+              </p>
+            </div>
+          )}
           {confirmedOrder.paymentUrl && (
             <div className="pt-2">
               <a
@@ -340,6 +369,17 @@ export default function CheckoutPage() {
             >
               Continue Shopping
             </Link>
+          </div>
+          <div className="pt-2">
+            <a
+              href={`https://wa.me/919373207697?text=${encodeURIComponent(`Hi Aapsarha, I need help with my order ${confirmedOrder.orderId}.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs text-[#6B6560] hover:text-[#111111] underline underline-offset-4 transition-colors"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              Need help with your order? Chat on WhatsApp
+            </a>
           </div>
         </div>
       </div>
@@ -587,6 +627,37 @@ export default function CheckoutPage() {
           </div>
 
           <div className="pt-4 border-t border-[#E8E3D8] space-y-3">
+            <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isGift}
+                onChange={(e) => setIsGift(e.target.checked)}
+                className="w-4 h-4 accent-[#111111] rounded"
+              />
+              <Gift className="w-4 h-4 text-[#A68758] shrink-0" />
+              <span className="font-semibold text-[#111111]">
+                Sending as a gift? Add a free note
+              </span>
+            </label>
+            {isGift && (
+              <div className="space-y-1">
+                <textarea
+                  rows={3}
+                  maxLength={150}
+                  value={giftNote}
+                  onChange={(e) => setGiftNote(e.target.value.slice(0, 150))}
+                  placeholder="Write your gift message here..."
+                  aria-label="Gift note"
+                  className="w-full px-3 py-2.5 text-xs border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111] resize-none"
+                />
+                <div className="flex justify-end text-[11px] text-[#6B6560]">
+                  <span>{giftNote.length}/150</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-4 border-t border-[#E8E3D8] space-y-3">
             <h2 className="font-serif-luxury text-xl text-[#111111]">Payment Methods</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label
@@ -735,6 +806,10 @@ export default function CheckoutPage() {
                   {shipping === 0 ? 'FREE' : `₹${shipping}`}
                 </span>
               </div>
+              <p className="flex items-start gap-1.5 text-[11px] text-[#6B6560] bg-[#FAF8F5] border border-[#E8E3D8] rounded-lg px-2.5 py-1.5">
+                <Truck className="w-3.5 h-3.5 text-[#A68758] shrink-0 mt-0.5" />
+                <span>Estimated Delivery: 3–5 business days (Dispatched from Pune in 24–48 hrs)</span>
+              </p>
               <div className="flex justify-between text-base font-bold text-[#111111] pt-2 border-t border-[#E8E3D8]">
                 <span>Total</span>
                 <span>₹{total}</span>
@@ -748,6 +823,18 @@ export default function CheckoutPage() {
             >
               {payLabel}
             </button>
+
+            <div className="text-center pt-1">
+              <a
+                href={`https://wa.me/919373207697?text=${encodeURIComponent('Hi Aapsarha, I need help with my order at checkout.')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-[#6B6560] hover:text-[#111111] underline underline-offset-4 transition-colors"
+              >
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                Need help with your order? Chat on WhatsApp
+              </a>
+            </div>
           </div>
         </div>
       </form>

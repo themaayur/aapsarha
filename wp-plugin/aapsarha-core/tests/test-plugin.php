@@ -107,6 +107,7 @@ class MockOrder {
     public $payment_method = '';
     public $billing = [];
     public $meta = [];
+    public $notes = [];
     public function add_product($p, $q) { $this->items[] = ['p' => $p, 'q' => $q]; }
     public function set_address($addr, $type) { if ($type === 'billing') $this->billing = $addr; }
     public function add_item($item) { if ($item instanceof WC_Order_Item_Shipping) $this->shipping = (float) $item->total; }
@@ -117,7 +118,8 @@ class MockOrder {
     public function update_status($s, $note = '') { $this->status = $s; }
     public function update_meta_data($k, $v) { $this->meta[$k] = $v; }
     public function get_meta($k) { return $this->meta[$k] ?? ''; }
-    public function save() {}
+    public function add_order_note($note) { $this->notes[] = $note; }
+    public function save() { $GLOBALS['__last_saved_order'] = $this; }
     public function get_id() { return $this->id; }
     public function get_order_number() { return (string) $this->id; }
     public function get_order_key() { return 'wc_order_testkey9001'; }
@@ -148,6 +150,30 @@ function sanitize_textarea_field($s) { return trim((string) $s); }
 function sanitize_email($s) { return trim((string) $s); }
 function sanitize_title($s) { return strtolower(trim((string) $s)); }
 function wp_strip_all_tags($s) { return strip_tags((string) $s); }
+function esc_url_raw($url, $protocols = ['http', 'https']) {
+    $url = trim((string) $url);
+    $scheme = parse_url($url, PHP_URL_SCHEME);
+    if (!$scheme || !in_array(strtolower($scheme), $protocols, true)) return '';
+    return filter_var($url, FILTER_VALIDATE_URL) ? $url : '';
+}
+$GLOBALS['__comments'] = [];
+$GLOBALS['__comment_meta'] = [];
+function wp_insert_comment($data) {
+    $id = count($GLOBALS['__comments']) + 1;
+    $GLOBALS['__comments'][$id] = (object) array_merge(['comment_ID' => $id], $data);
+    return $id;
+}
+function get_comments($args = []) {
+    $post_id = (int) ($args['post_id'] ?? 0);
+    return array_values(array_filter($GLOBALS['__comments'], function ($c) use ($post_id) {
+        return (int) $c->comment_post_ID === $post_id;
+    }));
+}
+function update_comment_meta($id, $k, $v) { $GLOBALS['__comment_meta'][$id][$k] = $v; return true; }
+function get_comment_meta($id, $k, $single = true) { return $GLOBALS['__comment_meta'][$id][$k] ?? ''; }
+function wc_customer_bought_product($email, $user_id, $product_id) {
+    return strtolower((string) $email) === 'verified@example.com' && (int) $product_id === 6322;
+}
 function wp_count_posts() { return (object) ['publish' => 2]; }
 function get_option($k, $default = false) { return $GLOBALS['__options'][$k] ?? $default; }
 function update_option($k, $v) { $GLOBALS['__options'][$k] = $v; return true; }
@@ -160,7 +186,11 @@ function wp_mail($to, $sub, $body) { $GLOBALS['__mails'][] = [$to, $sub, $body];
 function wp_get_post_terms() { return ['Necklace']; }
 function wp_get_attachment_image_url() { return 'https://api.aapsarha.com/img.png'; }
 function get_terms() { return [(object) ['name' => 'Necklace', 'slug' => 'necklace', 'count' => 51]]; }
-function get_page_by_path($slug) { return $slug === 'bloom-charm-necklace' ? (object) ['ID' => 6322] : null; }
+function get_page_by_path($slug) {
+    if ($slug === 'bloom-charm-necklace') return (object) ['ID' => 6322];
+    if ($slug === 'victorian-bloom-locket') return (object) ['ID' => 6304];
+    return null;
+}
 function wc_get_related_products() { return [6304]; }
 function wc_create_order() { return new MockOrder(); }
 function wc_get_order($id) { return $id === 9001 ? new MockOrder() : null; }
@@ -379,4 +409,64 @@ assert_true($max_coupon['valid'] === false, 'rejects usage-limit-reached coupon'
 
 assert_true(count($GLOBALS['__reduced_orders']) >= 1, 'reduces WC stock levels on COD order');
 
-echo "ALL 32 PHP PLUGIN TESTS PASSED\n";
+// 11. Product Reviews (GET, POST validation, photoUrl, verified buyer)
+$rev_missing = aapsarha_rest_get_product_reviews(new WP_REST_Request(['slug' => 'unknown-item']));
+assert_true(is_wp_error($rev_missing) && $rev_missing->code === 'not_found', 'returns 404 for unknown product reviews');
+
+$rev_empty = aapsarha_rest_get_product_reviews(new WP_REST_Request(['slug' => 'bloom-charm-necklace']));
+assert_true($rev_empty->data['totalReviews'] === 0 && $rev_empty->data['averageRating'] === 0, 'returns empty reviews initially');
+
+$rev_bad_rating = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
+    'author' => 'Ananya',
+    'rating' => 6,
+    'comment' => 'Great!'
+]));
+assert_true(is_wp_error($rev_bad_rating) && $rev_bad_rating->code === 'invalid_rating', 'rejects out-of-range rating');
+
+$rev_bad_photo = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
+    'author' => 'Ananya',
+    'rating' => 5,
+    'comment' => 'Great!',
+    'photoUrl' => 'javascript:alert(1)'
+]));
+assert_true(is_wp_error($rev_bad_photo) && $rev_bad_photo->code === 'invalid_photo_url', 'rejects non-http photoUrl');
+
+$rev_ok = aapsarha_rest_create_product_review(new WP_REST_Request(['slug' => 'bloom-charm-necklace'], [
+    'author' => 'Ananya',
+    'rating' => 5,
+    'comment' => 'Still shiny after daily wear!',
+    'photoUrl' => 'https://aapsarha.com/wp-content/uploads/review.jpg',
+    'email' => 'verified@example.com'
+]));
+assert_true($rev_ok->status === 201 && $rev_ok->data['review']['verified'] === true && $rev_ok->data['review']['photoUrl'] === 'https://aapsarha.com/wp-content/uploads/review.jpg' && $rev_ok->data['totalReviews'] === 1 && $rev_ok->data['averageRating'] == 5, 'creates verified product review with photo');
+
+$rev_list = aapsarha_rest_get_product_reviews(new WP_REST_Request(['slug' => 'bloom-charm-necklace']));
+assert_true($rev_list->data['totalReviews'] === 1 && $rev_list->data['reviews'][0]['author'] === 'Ananya', 'fetches saved product reviews');
+
+// 12. Back-in-Stock Waitlist (validation, deduplication, stock notification)
+$wl_bad = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'invalid']));
+assert_true(is_wp_error($wl_bad) && $wl_bad->code === 'invalid_contact', 'rejects invalid waitlist contact');
+
+$wl_email = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'Ananya@Example.com']));
+$wl_dup = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => 'ananya@example.com']));
+$wl_phone = aapsarha_rest_subscribe_stock_waitlist(new WP_REST_Request(['slug' => 'victorian-bloom-locket'], ['contact' => '+91 9876543210']));
+assert_true($wl_email->data['ok'] === true && $wl_dup->data['ok'] === true && $wl_phone->data['ok'] === true, 'accepts email and 10-digit phone for waitlist');
+assert_true(count($GLOBALS['__options']['aapsarha_stock_waitlist']['6304']) === 2, 'deduplicates waitlist contacts per product');
+
+$mails_before = count($GLOBALS['__mails']);
+aapsarha_notify_stock_waitlist(6304, 'instock');
+assert_true(count($GLOBALS['__mails']) === $mails_before + 1 && empty($GLOBALS['__options']['aapsarha_stock_waitlist']['6304']), 'emails waitlisted subscribers on restock and clears queue');
+
+// 13. Checkout Gift Note (sanitized, max 150 chars, saved to meta + order note + response)
+$long_note = '<b>Happy Birthday!</b> ' . str_repeat('A', 170);
+$gift_order = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer' => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'city' => 'Pune', 'pincode' => '411045'],
+    'items' => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+    'giftNote' => $long_note
+]));
+$saved_order = $GLOBALS['__last_saved_order'];
+assert_true($gift_order->status === 201 && strlen($gift_order->data['order']['giftNote']) === 150 && strpos($gift_order->data['order']['giftNote'], '<b>') === false, 'sanitizes and truncates checkout giftNote to 150 chars');
+assert_true($saved_order->get_meta('_aapsarha_gift_note') === $gift_order->data['order']['giftNote'] && count($saved_order->notes) === 1, 'saves _aapsarha_gift_note meta and order note');
+
+echo "ALL 42 PHP PLUGIN TESTS PASSED\n";

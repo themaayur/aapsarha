@@ -206,6 +206,44 @@ export const api = {
         return { product, related };
       }
     ),
+  fetchProductReviews: (slug) =>
+    withStaticFallback(
+      () => request(`/products/${encodeURIComponent(slug)}/reviews`),
+      async () => ({ reviews: [], averageRating: 0, totalReviews: 0 })
+    ),
+  submitProductReview: (slug, payload) =>
+    withStaticFallback(
+      () =>
+        request(`/products/${encodeURIComponent(slug)}/reviews`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        }),
+      async () => ({
+        review: {
+          id: `REV-${Date.now()}`,
+          author: payload?.author || 'Guest',
+          rating: Number(payload?.rating) || 5,
+          comment: payload?.comment || '',
+          photoUrl: payload?.photoUrl || '',
+          verified: false,
+          createdAt: new Date().toISOString()
+        },
+        averageRating: Number(payload?.rating) || 5,
+        totalReviews: 1
+      })
+    ),
+  subscribeStockWaitlist: (slug, contact) =>
+    withStaticFallback(
+      () =>
+        request(`/products/${encodeURIComponent(slug)}/waitlist`, {
+          method: 'POST',
+          body: JSON.stringify({ contact })
+        }),
+      async () => ({
+        ok: true,
+        message: 'You are on the list! We will notify you as soon as this piece restocks.'
+      })
+    ),
   getEvents: () =>
     withStaticFallback(
       () => cachedGet('/events'),

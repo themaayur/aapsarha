@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { usePageMeta } from '../lib/usePageMeta';
 import { useAuthStore } from '../store/useAuthStore';
 
 export default function TrackOrderPage() {
+  usePageMeta({
+    title: 'Track Your Order — Aapsarha',
+    description: 'Check live order status and delivery updates for your Aapsarha Jewelry order.'
+  });
   const [searchParams] = useSearchParams();
   const token = useAuthStore((s) => s.token);
   const [orderId, setOrderId] = useState(searchParams.get('orderId') || '');

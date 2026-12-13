@@ -17,6 +17,83 @@ export function createApp() {
   const app = express();
   const inquiries = [];
   const orders = [];
+  const reviewsByProductId = new Map();
+  const waitlistByProductId = new Map();
+  let nextReviewId = 100;
+
+  const seedReviews = (slug, entries) => {
+    const product = products.find((p) => p.slug === slug);
+    if (product) {
+      reviewsByProductId.set(
+        product.id,
+        entries.map((entry) => ({
+          id: ++nextReviewId,
+          ...entry
+        }))
+      );
+    }
+  };
+
+  seedReviews('bloom-charm-necklace', [
+    {
+      author: 'Ananya Deshmukh',
+      rating: 5,
+      comment: 'Wore it every day in humid Pune weather and the gold finish still looks brand new.',
+      photoUrl: '',
+      verified: true,
+      createdAt: '2026-11-18T10:30:00.000Z'
+    },
+    {
+      author: 'Meera Joshi',
+      rating: 5,
+      comment: 'Delicate, lightweight, and pairs effortlessly with kurtis and western tops.',
+      photoUrl: 'https://aapsarha.com/wp-content/uploads/2026/02/bloom-charm-ugc.jpg',
+      verified: true,
+      createdAt: '2026-11-25T14:15:00.000Z'
+    },
+    {
+      author: 'Kavya Nair',
+      rating: 4,
+      comment: 'Super cute floral charm and came in lovely gift-ready packaging.',
+      photoUrl: '',
+      verified: false,
+      createdAt: '2026-12-01T09:05:00.000Z'
+    }
+  ]);
+
+  seedReviews('victorian-bloom-locket', [
+    {
+      author: 'Rhea Kulkarni',
+      rating: 5,
+      comment: 'The vintage engraving detail is gorgeous. Looks way more expensive than ₹499!',
+      photoUrl: 'https://aapsarha.com/wp-content/uploads/2026/02/victorian-locket-ugc.jpg',
+      verified: true,
+      createdAt: '2026-11-20T16:40:00.000Z'
+    },
+    {
+      author: 'Sneha Patil',
+      rating: 5,
+      comment: 'Gifted this to my sister and she has not taken it off since.',
+      photoUrl: '',
+      verified: true,
+      createdAt: '2026-12-03T11:20:00.000Z'
+    }
+  ]);
+
+  const findProductBySlug = (slug) => products.find((p) => p.slug === slug || String(p.id) === slug);
+
+  const sanitizeText = (value, maxLength = 0) => {
+    const cleaned = String(value || '').replace(/<[^>]*>/g, '').trim();
+    return maxLength > 0 ? cleaned.slice(0, maxLength) : cleaned;
+  };
+
+  const buildReviewStats = (list) => {
+    const totalReviews = list.length;
+    const averageRating = totalReviews
+      ? Math.round((list.reduce((sum, r) => sum + Number(r.rating || 0), 0) / totalReviews) * 10) / 10
+      : 0;
+    return { reviews: list, averageRating, totalReviews };
+  };
 
   app.use(cors());
   app.use(express.json());
@@ -90,7 +167,7 @@ export function createApp() {
 
   app.get('/api/products/:slug', (req, res) => {
     const { slug } = req.params;
-    const product = products.find((p) => p.slug === slug || String(p.id) === slug);
+    const product = findProductBySlug(slug);
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
@@ -98,6 +175,117 @@ export function createApp() {
       .filter((p) => p.id !== product.id && p.category === product.category)
       .slice(0, 4);
     res.json({ product, related });
+  });
+
+  app.get('/api/products/:slug/reviews', (req, res) => {
+    const product = findProductBySlug(req.params.slug);
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    const list = reviewsByProductId.get(product.id) || [];
+    res.json(buildReviewStats(list));
+  });
+
+  app.post('/api/products/:slug/reviews', (req, res) => {
+    const product = findProductBySlug(req.params.slug);
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const { author, rating, comment, photoUrl, email, phone } = req.body || {};
+    const cleanAuthor = sanitizeText(author, 80);
+    const cleanComment = sanitizeText(comment, 1000);
+    const numericRating = Number(rating);
+
+    if (!cleanAuthor || !cleanComment) {
+      return res.status(400).json({ error: 'Name and review comment are required.' });
+    }
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
+    }
+
+    let cleanPhotoUrl = '';
+    if (photoUrl !== undefined && String(photoUrl).trim() !== '') {
+      try {
+        const parsed = new URL(String(photoUrl).trim());
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          return res.status(400).json({ error: 'Photo URL must use http or https.' });
+        }
+        cleanPhotoUrl = parsed.toString();
+      } catch {
+        return res.status(400).json({ error: 'Please provide a valid photo URL.' });
+      }
+    }
+
+    const cleanPhone = normalizePhone(phone || '');
+    const cleanEmail = sanitizeText(email, 120).toLowerCase();
+    const verified = orders.some(
+      (o) =>
+        o.items?.some((item) => item.id === product.id) &&
+        ((cleanPhone.length === 10 && o.customer?.phone === cleanPhone) ||
+          (cleanEmail && o.customer?.email?.toLowerCase() === cleanEmail))
+    );
+
+    const review = {
+      id: ++nextReviewId,
+      author: cleanAuthor,
+      rating: numericRating,
+      comment: cleanComment,
+      photoUrl: cleanPhotoUrl,
+      verified,
+      createdAt: new Date().toISOString()
+    };
+
+    const existing = reviewsByProductId.get(product.id) || [];
+    const updated = [review, ...existing];
+    reviewsByProductId.set(product.id, updated);
+    const stats = buildReviewStats(updated);
+
+    res.status(201).json({
+      review,
+      averageRating: stats.averageRating,
+      totalReviews: stats.totalReviews
+    });
+  });
+
+  app.post('/api/products/:slug/waitlist', (req, res) => {
+    const product = findProductBySlug(req.params.slug);
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const rawContact = String(req.body?.contact || '').trim();
+    if (!rawContact) {
+      return res.status(400).json({ error: 'Please enter an email address or 10-digit phone number.' });
+    }
+
+    let normalizedContact = '';
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawContact);
+    if (isEmail) {
+      normalizedContact = rawContact.toLowerCase();
+    } else {
+      const digits = rawContact.replace(/\D+/g, '');
+      const tenDigits = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+      if (!/^\d{10}$/.test(tenDigits)) {
+        return res.status(400).json({ error: 'Please enter a valid email address or 10-digit phone number.' });
+      }
+      normalizedContact = tenDigits;
+    }
+
+    const list = waitlistByProductId.get(product.id) || [];
+    if (!list.some((entry) => entry.contact === normalizedContact)) {
+      list.push({
+        contact: normalizedContact,
+        type: isEmail ? 'email' : 'phone',
+        createdAt: new Date().toISOString()
+      });
+      waitlistByProductId.set(product.id, list);
+    }
+
+    res.json({
+      ok: true,
+      message: "You're on the list! We'll notify you as soon as this piece restocks."
+    });
   });
 
   app.get('/api/events', (_req, res) => {
@@ -173,7 +361,7 @@ export function createApp() {
 
   app.post('/api/orders/checkout', (req, res) => {
     try {
-      const { customer, items, couponCode, paymentMethod } = req.body || {};
+      const { customer, items, couponCode, paymentMethod, giftNote } = req.body || {};
 
       if (!Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Your bag is empty.' });
@@ -197,6 +385,7 @@ export function createApp() {
         return res.status(400).json({ error: summary.couponResult.message });
       }
 
+      const cleanGiftNote = sanitizeText(giftNote, 150);
       const orderId = `AAP-${202600 + orders.length + 1}`;
       const order = {
         orderId,
@@ -212,6 +401,7 @@ export function createApp() {
           state: (customer.state || 'Maharashtra').trim(),
           pincode: String(customer.pincode).trim()
         },
+        giftNote: cleanGiftNote,
         ...summary,
         createdAt: new Date().toISOString()
       };

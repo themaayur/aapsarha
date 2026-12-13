@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { usePageMeta } from '../lib/usePageMeta';
 
 export default function NotFoundPage() {
+  usePageMeta({
+    title: 'Page Not Found — Aapsarha',
+    description: 'The page you are looking for may have moved or is no longer available.'
+  });
   return (
     <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
       <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#A68758]">404</span>
