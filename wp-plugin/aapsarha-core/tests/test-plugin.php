@@ -194,7 +194,23 @@ function get_page_by_path($slug) {
 }
 function wc_get_related_products() { return [6304]; }
 function wc_create_order() { return new MockOrder(); }
-function wc_get_order($id) { return $id === 9001 ? new MockOrder() : null; }
+function wc_get_order($id) { return $GLOBALS['__mock_orders'][$id] ?? ($id === 9001 ? new MockOrder() : null); }
+function wp_verify_nonce($nonce, $action = -1) { return $nonce === 'valid-nonce'; }
+function check_admin_referer($action = -1, $query_arg = '_wpnonce') { return true; }
+function wp_nonce_field($action = -1, $name = '_wpnonce', $referer = true, $display = true) {
+    $html = '<input type="hidden" name="' . $name . '" value="valid-nonce" />';
+    if ($display) echo $html;
+    return $html;
+}
+function current_user_can($cap) { return true; }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function checked($checked, $current = true, $display = true) {
+    $res = ((bool) $checked === (bool) $current) ? 'checked="checked"' : '';
+    if ($display) echo $res;
+    return $res;
+}
+function rest_url($path = '') { return 'https://aapsarha.com/wp-json/' . ltrim((string) $path, '/'); }
 $GLOBALS['__reduced_orders'] = [];
 function wc_reduce_stock_levels($order_id) { $GLOBALS['__reduced_orders'][] = $order_id; }
 
@@ -502,4 +518,96 @@ $saved_order = $GLOBALS['__last_saved_order'];
 assert_true($gift_order->status === 201 && strlen($gift_order->data['order']['giftNote']) === 150 && strpos($gift_order->data['order']['giftNote'], '<b>') === false, 'sanitizes and truncates checkout giftNote to 150 chars');
 assert_true($saved_order->get_meta('_aapsarha_gift_note') === $gift_order->data['order']['giftNote'] && count($saved_order->notes) === 1, 'saves _aapsarha_gift_note meta and order note');
 
-echo "ALL 42 PHP PLUGIN TESTS PASSED\n";
+// 14. Courier Tracking Meta Box Save & REST Order / Customer Orders Response
+$tracked_order = new MockOrder();
+$tracked_order->id = 9001;
+$tracked_order->billing = ['phone' => '9876543210', 'first_name' => 'Aditi', 'last_name' => 'Kulkarni', 'city' => 'Pune', 'postcode' => '411045'];
+$GLOBALS['__mock_orders'][9001] = $tracked_order;
+$_POST = [
+    'aapsarha_order_tracking_nonce' => 'valid-nonce',
+    'aapsarha_courier_name'         => 'Delhivery',
+    'aapsarha_awb_number'           => 'DLV123456789',
+    'aapsarha_tracking_url'         => 'https://www.delhivery.com/track/package/DLV123456789',
+];
+$saved_tracking = aapsarha_save_order_tracking_meta(9001);
+assert_true($saved_tracking === true && $tracked_order->get_meta('_aapsarha_courier_name') === 'Delhivery' && $tracked_order->get_meta('_aapsarha_awb_number') === 'DLV123456789', 'saves courier tracking meta on order');
+
+$_POST['aapsarha_tracking_url'] = 'javascript:alert(1)';
+aapsarha_save_order_tracking_meta(9001);
+assert_true($tracked_order->get_meta('_aapsarha_tracking_url') === '', 'sanitizes invalid tracking URL with esc_url_raw');
+
+$_POST['aapsarha_tracking_url'] = 'https://www.delhivery.com/track/package/DLV123456789';
+aapsarha_save_order_tracking_meta(9001);
+$order_res = aapsarha_rest_get_order(new WP_REST_Request(['order_id' => '9001', 'orderKey' => 'wc_order_testkey9001']));
+assert_true(
+    !is_wp_error($order_res)
+    && $order_res->data['order']['tracking']['courierName'] === 'Delhivery'
+    && $order_res->data['order']['tracking']['awbNumber'] === 'DLV123456789'
+    && $order_res->data['order']['tracking']['trackingUrl'] === 'https://www.delhivery.com/track/package/DLV123456789',
+    'returns tracking object in aapsarha_rest_get_order'
+);
+
+$GLOBALS['__mock_wc_orders'] = [$tracked_order];
+$cust_orders_res = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210'], [], '', $auth_hdr));
+assert_true(
+    !is_wp_error($cust_orders_res)
+    && $cust_orders_res->data['orders'][0]['tracking']['awbNumber'] === 'DLV123456789',
+    'returns tracking object in aapsarha_rest_get_customer_orders'
+);
+
+// 15. Event Inquiries & Waitlist CSV Export + WP Admin Settings Page (GA4 / Meta Pixel)
+$inq_csv = aapsarha_build_inquiries_csv([
+    [
+        'id'            => 'INQ-1001',
+        'organizerName' => '=Riya',
+        'contactEmail'  => 'riya@example.com',
+        'phone'         => '9876543210',
+        'organization'  => 'Acme Corp',
+        'venueCity'     => 'Baner, Pune',
+        'eventType'     => 'Corporate Flea',
+        'preferredDate' => '2026-12-20',
+        'message'       => 'Looking for 2-day stall',
+        'createdAt'     => '2026-12-10T10:00:00Z',
+    ],
+]);
+assert_true(strpos($inq_csv, '"ID","Organizer Name"') !== false && strpos($inq_csv, '"\'=Riya"') !== false && strpos($inq_csv, '"Baner, Pune"') !== false, 'builds inquiries CSV with formula escaping');
+
+$wl_csv = aapsarha_build_waitlist_csv([
+    '6304' => [
+        ['contact' => 'aditi@example.com', 'phone' => '9876543210', 'createdAt' => '2026-12-10T10:00:00Z'],
+    ],
+]);
+assert_true(strpos($wl_csv, '"Victorian Bloom Locket","N001","aditi@example.com"') !== false, 'builds waitlist CSV with product title, SKU, and subscriber email');
+
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_POST = [
+    'aapsarha_save_settings_submit' => '1',
+    'razorpay_key_id'               => 'rzp_test_123',
+    'frontend_origin'               => 'https://aapsarha.com',
+    'ga4_id'                        => 'G-ABC123XYZ<script>',
+    'meta_pixel_id'                 => '987654321012345!',
+];
+$GLOBALS['__options']['aapsarha_stock_waitlist'] = [
+    '6304' => [['contact' => 'aditi@example.com', 'phone' => '9876543210', 'createdAt' => '2026-12-10T10:00:00Z']],
+];
+ob_start();
+aapsarha_render_settings_page();
+$settings_html = ob_get_clean();
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_POST = [];
+
+$pay_cfg = aapsarha_rest_get_payment_config();
+assert_true(
+    $pay_cfg->data['analytics']['ga4Id'] === 'G-ABC123XYZscript'
+    && $pay_cfg->data['analytics']['metaPixelId'] === '987654321012345',
+    'sanitizes GA4 and Meta Pixel IDs and exposes analytics in payment config'
+);
+assert_true(
+    strpos($settings_html, 'Event Inquiries') !== false
+    && strpos($settings_html, 'Back-in-Stock Waitlist') !== false
+    && strpos($settings_html, 'Victorian Bloom Locket') !== false
+    && strpos($settings_html, 'aditi@example.com') !== false,
+    'renders Event Inquiries and Back-in-Stock Waitlist tables in Aapsarha Settings'
+);
+
+echo "ALL 49 PHP PLUGIN TESTS PASSED\n";

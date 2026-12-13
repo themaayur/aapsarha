@@ -6,6 +6,7 @@ import { AppRoutes } from '../App';
 import { useCartStore, computeTotals, FREE_SHIPPING_THRESHOLD } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { api } from '../lib/api';
+import { initAnalytics, trackEvent } from '../lib/analytics';
 
 const MOCK_PRODUCTS = [
   {
@@ -942,5 +943,127 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     });
     expect(screen.getByText('Happy Birthday!')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Need help with your order\? Chat on WhatsApp/i })).toBeInTheDocument();
+  });
+
+  it('displays Courier Name, AWB Number, and Track Shipment link on TrackOrderPage and AccountPage', async () => {
+    const user = userEvent.setup();
+    const trackedOrder = {
+      orderId: 'AAP-30301',
+      status: 'shipped',
+      paymentMethod: 'razorpay',
+      total: 499,
+      customer: { fullName: 'Aditi Kulkarni', city: 'Pune', pincode: '411045' },
+      items: [{ id: 6304, title: 'Victorian Bloom Locket', color: 'Yellow', quantity: 1, lineTotal: 499 }],
+      tracking: {
+        courierName: 'Delhivery',
+        awbNumber: 'DLV99887766',
+        trackingUrl: 'https://www.delhivery.com/track/package/DLV99887766'
+      }
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options) => {
+        if (String(url).includes('/orders/AAP-30301')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ order: trackedOrder })
+          });
+        }
+        return mockFetchImplementation(url, options);
+      })
+    );
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/track-order']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await user.type(screen.getByPlaceholderText(/Order ID \(e\.g\. AAP-202601\)/i), 'AAP-30301');
+    await user.click(screen.getByRole('button', { name: /^Track$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Shipment Tracking')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Delhivery')).toBeInTheDocument();
+    expect(screen.getByText('DLV99887766')).toBeInTheDocument();
+    const trackLink = screen.getByRole('link', { name: /Track Shipment/i });
+    expect(trackLink).toHaveAttribute('href', 'https://www.delhivery.com/track/package/DLV99887766');
+    expect(trackLink).toHaveAttribute('target', '_blank');
+    expect(trackLink).toHaveAttribute('rel', 'noopener noreferrer');
+    unmount();
+
+    useAuthStore.setState({
+      user: { fullName: 'Aditi Kulkarni', phone: '9876543210', email: 'aditi@example.com' },
+      token: 'tok-303',
+      orders: [trackedOrder]
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/account']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('AAP-30301')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Shipment Tracking')).toBeInTheDocument();
+    expect(screen.getByText('Delhivery')).toBeInTheDocument();
+    expect(screen.getByText('DLV99887766')).toBeInTheDocument();
+    const accountTrackLink = screen.getByRole('link', { name: /Track Shipment/i });
+    expect(accountTrackLink).toHaveAttribute('href', 'https://www.delhivery.com/track/package/DLV99887766');
+    expect(accountTrackLink).toHaveAttribute('target', '_blank');
+    expect(accountTrackLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('no-ops analytics in test mode and tracks GA4/Meta Pixel events with Purchase deduplication when enabled', () => {
+    delete window.gtag;
+    delete window.fbq;
+
+    // In default test mode, initAnalytics and trackEvent are safe no-ops
+    initAnalytics({ ga4Id: 'G-TESTNOOP', metaPixelId: '111222' });
+    expect(window.gtag).toBeUndefined();
+    expect(window.fbq).toBeUndefined();
+
+    // When MODE !== 'test', initAnalytics injects gtag/fbq once and trackEvent fires mapped events
+    vi.stubEnv('MODE', 'production');
+    try {
+      initAnalytics({ ga4Id: 'G-TEST1234', metaPixelId: '99887766' });
+      expect(typeof window.gtag).toBe('function');
+      expect(typeof window.fbq).toBe('function');
+
+      const gtagSpy = vi.fn();
+      const fbqSpy = vi.fn();
+      window.gtag = gtagSpy;
+      window.fbq = fbqSpy;
+
+      trackEvent('ViewContent', { id: 6304, title: 'Victorian Bloom Locket', category: 'Necklace', value: 499 });
+      expect(gtagSpy).toHaveBeenCalledWith('event', 'view_item', expect.objectContaining({ currency: 'INR', value: 499 }));
+      expect(fbqSpy).toHaveBeenCalledWith('track', 'ViewContent', expect.objectContaining({ content_name: 'Victorian Bloom Locket', value: 499 }));
+
+      trackEvent('AddToCart', { id: 6304, title: 'Victorian Bloom Locket', quantity: 2, value: 998 });
+      expect(gtagSpy).toHaveBeenCalledWith('event', 'add_to_cart', expect.objectContaining({ currency: 'INR', value: 998 }));
+      expect(fbqSpy).toHaveBeenCalledWith('track', 'AddToCart', expect.objectContaining({ num_items: 2, value: 998 }));
+
+      trackEvent('InitiateCheckout', { value: 998, num_items: 2, items: [{ id: 6304, title: 'Victorian Bloom Locket', price: 499, quantity: 2 }] });
+      expect(gtagSpy).toHaveBeenCalledWith('event', 'begin_checkout', expect.objectContaining({ value: 998 }));
+      expect(fbqSpy).toHaveBeenCalledWith('track', 'InitiateCheckout', expect.objectContaining({ num_items: 2 }));
+
+      gtagSpy.mockClear();
+      fbqSpy.mockClear();
+
+      trackEvent('Purchase', { orderId: 'AAP-DEDUP-1', value: 998, items: [{ id: 6304, title: 'Victorian Bloom Locket', price: 499, quantity: 2 }] });
+      trackEvent('Purchase', { orderId: 'AAP-DEDUP-1', value: 998, items: [{ id: 6304, title: 'Victorian Bloom Locket', price: 499, quantity: 2 }] });
+      expect(gtagSpy).toHaveBeenCalledTimes(1);
+      expect(gtagSpy).toHaveBeenCalledWith('event', 'purchase', expect.objectContaining({ transaction_id: 'AAP-DEDUP-1', value: 998 }));
+      expect(fbqSpy).toHaveBeenCalledTimes(1);
+      expect(fbqSpy).toHaveBeenCalledWith('track', 'Purchase', expect.objectContaining({ order_id: 'AAP-DEDUP-1', value: 998 }));
+    } finally {
+      vi.unstubAllEnvs();
+      delete window.gtag;
+      delete window.fbq;
+    }
   });
 });

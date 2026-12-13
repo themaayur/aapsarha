@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { api } from './lib/api';
+import { initAnalytics } from './lib/analytics';
 import { useCartStore } from './store/useCartStore';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
@@ -65,6 +66,23 @@ function SharedBagLoader() {
 
 export function AppRoutes() {
   const location = useLocation();
+
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return;
+    let active = true;
+    api
+      .getPaymentConfig?.()
+      .then((res) => {
+        if (!active) return;
+        if (res?.analytics) {
+          initAnalytics(res.analytics);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#111111]">

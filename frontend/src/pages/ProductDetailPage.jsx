@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { Minus, Plus, Heart, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Star, Bell, Check } from 'lucide-react';
 import { api, assetUrl, getCachedProductsSync } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
 import { getColorHex, resolveVariantImage } from '../lib/colors';
 import { usePageMeta } from '../lib/usePageMeta';
 import { useCartStore } from '../store/useCartStore';
@@ -71,6 +72,7 @@ export default function ProductDetailPage() {
   const [wishlistPrompt, setWishlistPrompt] = useState(false);
   const touchStartRef = useRef({ x: 0, y: 0 });
   const swipedRef = useRef(false);
+  const lastViewedIdRef = useRef(null);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
@@ -191,6 +193,19 @@ export default function ProductDetailPage() {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    if (!product?.id || lastViewedIdRef.current === product.id) return;
+    lastViewedIdRef.current = product.id;
+    trackEvent('ViewContent', {
+      id: product.id,
+      sku: product.sku,
+      title: product.title,
+      category: product.category,
+      value: Number(product.price) || 0,
+      currency: 'INR'
+    });
+  }, [product?.id]);
 
   const galleryImages = product
     ? Array.from(new Set((product.image ? [product.image] : []).concat(product.gallery || [])))

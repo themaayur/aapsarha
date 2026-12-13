@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Banknote, UserCheck, X, Gift, MessageCircle, Truck } from 'lucide-react';
 import { api, assetUrl } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
 import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { usePageMeta } from '../lib/usePageMeta';
 import { useCartStore, computeTotals } from '../store/useCartStore';
@@ -103,6 +104,41 @@ export default function CheckoutPage() {
       if (Array.isArray(res?.products)) syncCartWithCatalog(res.products);
     }).catch(() => {});
   }, [syncCartWithCatalog]);
+
+  const trackedCheckoutRef = useRef(false);
+  useEffect(() => {
+    if (trackedCheckoutRef.current || items.length === 0 || confirmedOrder) return;
+    trackedCheckoutRef.current = true;
+    trackEvent('InitiateCheckout', {
+      value: total,
+      currency: 'INR',
+      num_items: items.reduce((sum, i) => sum + (Number(i.quantity) || 1), 0),
+      items: items.map((i) => ({
+        id: i.id,
+        sku: i.sku,
+        title: i.title,
+        price: Number(i.price) || 0,
+        quantity: Number(i.quantity) || 1
+      }))
+    });
+  }, [items, total, confirmedOrder]);
+
+  useEffect(() => {
+    if (!confirmedOrder?.orderId) return;
+    trackEvent('Purchase', {
+      orderId: confirmedOrder.orderId,
+      value: Number(confirmedOrder.total) || total,
+      currency: 'INR',
+      paymentMethod: confirmedOrder.paymentMethod,
+      items: (confirmedOrder.items || items).map((i) => ({
+        id: i.id,
+        sku: i.sku,
+        title: i.title,
+        price: Number(i.price) || 0,
+        quantity: Number(i.quantity) || 1
+      }))
+    });
+  }, [confirmedOrder]);
 
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) {

@@ -833,6 +833,9 @@ function aapsarha_rest_submit_event_inquiry(WP_REST_Request $request) {
     }
 
     $inquiries = get_option('aapsarha_event_inquiries', []);
+    if (!is_array($inquiries)) {
+        $inquiries = [];
+    }
     $inquiry = [
         'id'            => 'INQ-' . (1000 + count($inquiries) + 1),
         'organizerName' => $name,
@@ -1324,10 +1327,22 @@ function aapsarha_rest_get_order(WP_REST_Request $request) {
             ],
             'items'         => $items,
             'giftNote'      => method_exists($order, 'get_meta') ? (string) $order->get_meta('_aapsarha_gift_note') : '',
+            'tracking'      => aapsarha_get_order_tracking($order),
             'total'         => (float) $order->get_total(),
             'createdAt'     => $order->get_date_created() ? $order->get_date_created()->date('c') : '',
         ],
     ]);
+}
+
+function aapsarha_get_order_tracking($order) {
+    $courier = method_exists($order, 'get_meta') ? (string) $order->get_meta('_aapsarha_courier_name') : '';
+    $awb = method_exists($order, 'get_meta') ? (string) $order->get_meta('_aapsarha_awb_number') : '';
+    $url = method_exists($order, 'get_meta') ? (string) $order->get_meta('_aapsarha_tracking_url') : '';
+    return [
+        'courierName' => trim($courier),
+        'awbNumber'   => trim($awb),
+        'trackingUrl' => $url ? esc_url_raw($url) : '',
+    ];
 }
 
 function aapsarha_get_razorpay_credentials() {
@@ -1346,6 +1361,10 @@ function aapsarha_rest_get_payment_config() {
         'razorpayEnabled' => (bool) ($creds['key_id'] && $creds['key_secret']),
         'razorpayKeyId'   => $creds['key_id'],
         'codEnabled'      => $cod_enabled,
+        'analytics'       => [
+            'ga4Id'       => (string) get_option('aapsarha_ga4_id', ''),
+            'metaPixelId' => (string) get_option('aapsarha_meta_pixel_id', ''),
+        ],
     ]);
 }
 
@@ -1670,6 +1689,7 @@ function aapsarha_rest_get_customer_orders(WP_REST_Request $request) {
             'paymentMethod' => $order->get_payment_method(),
             'items'         => $items,
             'giftNote'      => method_exists($order, 'get_meta') ? (string) $order->get_meta('_aapsarha_gift_note') : '',
+            'tracking'      => aapsarha_get_order_tracking($order),
             'total'         => (float) $order->get_total(),
             'createdAt'     => $order->get_date_created() ? $order->get_date_created()->date('c') : '',
         ];
@@ -1810,6 +1830,204 @@ if (function_exists('add_action')) {
             58
         );
     });
+
+    add_action('admin_init', 'aapsarha_handle_admin_actions');
+
+    add_action('add_meta_boxes', function () {
+        if (!function_exists('add_meta_box')) {
+            return;
+        }
+        $screens = ['shop_order', 'woocommerce_page_wc-orders'];
+        foreach ($screens as $screen) {
+            add_meta_box(
+                'aapsarha_order_tracking',
+                'Courier & Shipment Tracking',
+                'aapsarha_render_order_tracking_meta_box',
+                $screen,
+                'side',
+                'default'
+            );
+        }
+    });
+
+    add_action('woocommerce_process_shop_order_meta', 'aapsarha_save_order_tracking_meta');
+}
+
+function aapsarha_render_order_tracking_meta_box($post_or_order) {
+    $order = null;
+    if (is_object($post_or_order) && method_exists($post_or_order, 'get_meta')) {
+        $order = $post_or_order;
+    } elseif (is_object($post_or_order) && isset($post_or_order->ID) && function_exists('wc_get_order')) {
+        $order = wc_get_order($post_or_order->ID);
+    }
+
+    $tracking = $order ? aapsarha_get_order_tracking($order) : [
+        'courierName' => '',
+        'awbNumber'   => '',
+        'trackingUrl' => '',
+    ];
+
+    wp_nonce_field('aapsarha_save_order_tracking', 'aapsarha_order_tracking_nonce');
+    ?>
+    <p>
+        <label for="aapsarha_courier_name"><strong>Courier Name</strong></label><br />
+        <input type="text" id="aapsarha_courier_name" name="aapsarha_courier_name" class="widefat" value="<?php echo esc_attr($tracking['courierName']); ?>" placeholder="e.g. Delhivery, BlueDart, DTDC" />
+    </p>
+    <p>
+        <label for="aapsarha_awb_number"><strong>AWB / Tracking Number</strong></label><br />
+        <input type="text" id="aapsarha_awb_number" name="aapsarha_awb_number" class="widefat" value="<?php echo esc_attr($tracking['awbNumber']); ?>" placeholder="e.g. 123456789012" />
+    </p>
+    <p>
+        <label for="aapsarha_tracking_url"><strong>Tracking URL</strong></label><br />
+        <input type="url" id="aapsarha_tracking_url" name="aapsarha_tracking_url" class="widefat" value="<?php echo esc_attr($tracking['trackingUrl']); ?>" placeholder="https://www.delhivery.com/track/..." />
+    </p>
+    <?php
+}
+
+function aapsarha_save_order_tracking_meta($order_id) {
+    if (empty($_POST['aapsarha_order_tracking_nonce']) || !wp_verify_nonce($_POST['aapsarha_order_tracking_nonce'], 'aapsarha_save_order_tracking')) {
+        return false;
+    }
+    if (function_exists('current_user_can') && !current_user_can('edit_shop_orders') && !current_user_can('manage_options')) {
+        return false;
+    }
+
+    $courier_name = sanitize_text_field((string) ($_POST['aapsarha_courier_name'] ?? ''));
+    $awb_number   = sanitize_text_field((string) ($_POST['aapsarha_awb_number'] ?? ''));
+    $tracking_url = esc_url_raw(trim((string) ($_POST['aapsarha_tracking_url'] ?? '')));
+
+    $order = function_exists('wc_get_order') ? wc_get_order($order_id) : null;
+    if ($order && method_exists($order, 'update_meta_data')) {
+        $order->update_meta_data('_aapsarha_courier_name', $courier_name);
+        $order->update_meta_data('_aapsarha_awb_number', $awb_number);
+        $order->update_meta_data('_aapsarha_tracking_url', $tracking_url);
+        if (method_exists($order, 'save')) {
+            $order->save();
+        }
+        return true;
+    }
+
+    if (function_exists('update_post_meta')) {
+        update_post_meta($order_id, '_aapsarha_courier_name', $courier_name);
+        update_post_meta($order_id, '_aapsarha_awb_number', $awb_number);
+        update_post_meta($order_id, '_aapsarha_tracking_url', $tracking_url);
+        return true;
+    }
+
+    return false;
+}
+
+function aapsarha_csv_row($fields) {
+    $escaped = [];
+    foreach ($fields as $value) {
+        $str = str_replace(["\r\n", "\r", "\n"], ' ', (string) $value);
+        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t"], true)) {
+            $str = "'" . $str;
+        }
+        $escaped[] = '"' . str_replace('"', '""', $str) . '"';
+    }
+    return implode(',', $escaped) . "\r\n";
+}
+
+function aapsarha_build_inquiries_csv($inquiries = null) {
+    if ($inquiries === null) {
+        $inquiries = get_option('aapsarha_event_inquiries', []);
+    }
+    if (!is_array($inquiries)) {
+        $inquiries = [];
+    }
+    $csv = aapsarha_csv_row([
+        'ID',
+        'Organizer Name',
+        'Contact Email',
+        'Phone',
+        'Organization',
+        'Venue / City',
+        'Event Type',
+        'Preferred Date',
+        'Message',
+        'Created At',
+    ]);
+    foreach ($inquiries as $inq) {
+        if (!is_array($inq)) {
+            continue;
+        }
+        $csv .= aapsarha_csv_row([
+            $inq['id'] ?? '',
+            $inq['organizerName'] ?? '',
+            $inq['contactEmail'] ?? '',
+            $inq['phone'] ?? '',
+            $inq['organization'] ?? '',
+            $inq['venueCity'] ?? '',
+            $inq['eventType'] ?? '',
+            $inq['preferredDate'] ?? '',
+            $inq['message'] ?? '',
+            $inq['createdAt'] ?? '',
+        ]);
+    }
+    return $csv;
+}
+
+function aapsarha_build_waitlist_csv($waitlist = null) {
+    if ($waitlist === null) {
+        $waitlist = get_option('aapsarha_stock_waitlist', []);
+    }
+    if (!is_array($waitlist)) {
+        $waitlist = [];
+    }
+    $csv = aapsarha_csv_row([
+        'Product ID',
+        'Product Title',
+        'SKU',
+        'Subscriber Email',
+        'Phone',
+        'Subscribed At',
+    ]);
+    foreach ($waitlist as $product_id => $entries) {
+        if (!is_array($entries)) {
+            continue;
+        }
+        $product = function_exists('wc_get_product') ? wc_get_product((int) $product_id) : null;
+        $title = $product ? $product->get_name() : ('Product #' . $product_id);
+        $sku = $product ? $product->get_sku() : '';
+        foreach ($entries as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $csv .= aapsarha_csv_row([
+                $product_id,
+                $title,
+                $sku,
+                $entry['contact'] ?? '',
+                $entry['phone'] ?? '',
+                $entry['createdAt'] ?? '',
+            ]);
+        }
+    }
+    return $csv;
+}
+
+function aapsarha_handle_admin_actions() {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_GET['page']) || $_GET['page'] !== 'aapsarha-settings') {
+        return;
+    }
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    if (isset($_POST['aapsarha_export_inquiries']) && check_admin_referer('aapsarha_export_inquiries')) {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="aapsarha-event-inquiries.csv"');
+        echo aapsarha_build_inquiries_csv();
+        exit;
+    }
+
+    if (isset($_POST['aapsarha_export_waitlist']) && check_admin_referer('aapsarha_export_waitlist')) {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="aapsarha-stock-waitlist.csv"');
+        echo aapsarha_build_waitlist_csv();
+        exit;
+    }
 }
 
 function aapsarha_render_settings_page() {
@@ -1818,29 +2036,50 @@ function aapsarha_render_settings_page() {
     }
 
     $notice = '';
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && check_admin_referer('aapsarha_save_settings')) {
-        if (isset($_POST['clear_ig_cache'])) {
-            delete_transient('aapsarha_ig_feed_cache');
-            $notice = 'Instagram feed cache cleared.';
-        } else {
-            update_option('aapsarha_razorpay_key_id', sanitize_text_field($_POST['razorpay_key_id'] ?? ''), false);
-            $new_secret = trim((string) ($_POST['razorpay_key_secret'] ?? ''));
-            if ($new_secret !== '') {
-                update_option('aapsarha_razorpay_key_secret', sanitize_text_field($new_secret), false);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (isset($_POST['aapsarha_clear_waitlist']) && check_admin_referer('aapsarha_clear_waitlist')) {
+            $target_product_id = sanitize_text_field((string) ($_POST['waitlist_product_id'] ?? ''));
+            if ($target_product_id !== '') {
+                $waitlist = get_option('aapsarha_stock_waitlist', []);
+                if (is_array($waitlist) && isset($waitlist[$target_product_id])) {
+                    unset($waitlist[$target_product_id]);
+                    update_option('aapsarha_stock_waitlist', $waitlist);
+                }
+                $notice = 'Cleared waitlist entries for product #' . $target_product_id . '.';
+            } else {
+                update_option('aapsarha_stock_waitlist', []);
+                $notice = 'All back-in-stock waitlist entries cleared.';
             }
-            $new_wh = trim((string) ($_POST['razorpay_webhook_secret'] ?? ''));
-            if ($new_wh !== '') {
-                update_option('aapsarha_razorpay_webhook_secret', sanitize_text_field($new_wh), false);
+        } elseif (isset($_POST['aapsarha_save_settings_submit']) || isset($_POST['clear_ig_cache']) || isset($_POST['razorpay_key_id'])) {
+            if (check_admin_referer('aapsarha_save_settings')) {
+                if (isset($_POST['clear_ig_cache'])) {
+                    delete_transient('aapsarha_ig_feed_cache');
+                    $notice = 'Instagram feed cache cleared.';
+                } else {
+                    update_option('aapsarha_razorpay_key_id', sanitize_text_field($_POST['razorpay_key_id'] ?? ''), false);
+                    $new_secret = trim((string) ($_POST['razorpay_key_secret'] ?? ''));
+                    if ($new_secret !== '') {
+                        update_option('aapsarha_razorpay_key_secret', sanitize_text_field($new_secret), false);
+                    }
+                    $new_wh = trim((string) ($_POST['razorpay_webhook_secret'] ?? ''));
+                    if ($new_wh !== '') {
+                        update_option('aapsarha_razorpay_webhook_secret', sanitize_text_field($new_wh), false);
+                    }
+                    update_option('aapsarha_cod_enabled', !empty($_POST['cod_enabled']) ? '1' : '0', false);
+                    $origin_input = trim((string) ($_POST['frontend_origin'] ?? '*'));
+                    update_option('aapsarha_frontend_origin', sanitize_text_field($origin_input ?: '*'), false);
+                    $new_ig = trim((string) ($_POST['instagram_token'] ?? ''));
+                    if ($new_ig !== '') {
+                        update_option('aapsarha_instagram_token', sanitize_text_field($new_ig), false);
+                        delete_transient('aapsarha_ig_feed_cache');
+                    }
+                    $ga4_id = preg_replace('/[^a-zA-Z0-9_-]/', '', sanitize_text_field((string) ($_POST['ga4_id'] ?? '')));
+                    $meta_pixel_id = preg_replace('/[^a-zA-Z0-9_-]/', '', sanitize_text_field((string) ($_POST['meta_pixel_id'] ?? '')));
+                    update_option('aapsarha_ga4_id', $ga4_id, false);
+                    update_option('aapsarha_meta_pixel_id', $meta_pixel_id, false);
+                    $notice = 'Aapsarha settings saved.';
+                }
             }
-            update_option('aapsarha_cod_enabled', !empty($_POST['cod_enabled']) ? '1' : '0', false);
-            $origin_input = trim((string) ($_POST['frontend_origin'] ?? '*'));
-            update_option('aapsarha_frontend_origin', sanitize_text_field($origin_input ?: '*'), false);
-            $new_ig = trim((string) ($_POST['instagram_token'] ?? ''));
-            if ($new_ig !== '') {
-                update_option('aapsarha_instagram_token', sanitize_text_field($new_ig), false);
-                delete_transient('aapsarha_ig_feed_cache');
-            }
-            $notice = 'Aapsarha settings saved.';
         }
     }
 
@@ -1850,10 +2089,21 @@ function aapsarha_render_settings_page() {
     $cod_enabled = get_option('aapsarha_cod_enabled', '1') === '1';
     $frontend_origin = get_option('aapsarha_frontend_origin', '*');
     $has_ig = (bool) get_option('aapsarha_instagram_token', '');
+    $ga4_id = (string) get_option('aapsarha_ga4_id', '');
+    $meta_pixel_id = (string) get_option('aapsarha_meta_pixel_id', '');
+
+    $inquiries = get_option('aapsarha_event_inquiries', []);
+    if (!is_array($inquiries)) {
+        $inquiries = [];
+    }
+    $waitlist = get_option('aapsarha_stock_waitlist', []);
+    if (!is_array($waitlist)) {
+        $waitlist = [];
+    }
     ?>
     <div class="wrap">
         <h1>Aapsarha Storefront Settings</h1>
-        <p>Manage payment gateway credentials and Instagram integration for the headless React storefront.</p>
+        <p>Manage payment gateway credentials, analytics pixels, event inquiries, and restock waitlists for the headless React storefront.</p>
         <?php if ($notice) : ?>
             <div class="notice notice-success is-dismissible"><p><?php echo esc_html($notice); ?></p></div>
         <?php endif; ?>
@@ -1908,11 +2158,126 @@ function aapsarha_render_settings_page() {
                     </td>
                 </tr>
             </table>
+            <h2>Analytics &amp; Tracking Pixels</h2>
+            <table class="form-table">
+                <tr>
+                    <th scope="row"><label for="ga4_id">Google Analytics 4 (GA4) Measurement ID</label></th>
+                    <td>
+                        <input name="ga4_id" id="ga4_id" type="text" class="regular-text" value="<?php echo esc_attr($ga4_id); ?>" placeholder="G-XXXXXXXXXX" />
+                        <p class="description">Optional GA4 Measurement ID exposed to the storefront via <code>/payment/config</code>.</p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="meta_pixel_id">Meta (Facebook) Pixel ID</label></th>
+                    <td>
+                        <input name="meta_pixel_id" id="meta_pixel_id" type="text" class="regular-text" value="<?php echo esc_attr($meta_pixel_id); ?>" placeholder="123456789012345" />
+                        <p class="description">Optional Meta Pixel ID exposed to the storefront via <code>/payment/config</code>.</p>
+                    </td>
+                </tr>
+            </table>
             <p class="submit">
-                <button type="submit" class="button button-primary">Save Settings</button>
+                <button type="submit" name="aapsarha_save_settings_submit" value="1" class="button button-primary">Save Settings</button>
                 <button type="submit" name="clear_ig_cache" value="1" class="button">Clear Instagram Cache</button>
             </p>
         </form>
+
+        <hr />
+        <h2>Event Inquiries (<?php echo count($inquiries); ?>)</h2>
+        <?php if (!empty($inquiries)) : ?>
+            <form method="post" style="margin-bottom: 12px;">
+                <?php wp_nonce_field('aapsarha_export_inquiries'); ?>
+                <button type="submit" name="aapsarha_export_inquiries" value="1" class="button">Export Inquiries CSV</button>
+            </form>
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Organizer</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Organization</th>
+                        <th>Venue / City</th>
+                        <th>Event Type</th>
+                        <th>Preferred Date</th>
+                        <th>Notes</th>
+                        <th>Submitted</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach (array_reverse($inquiries) as $inq) : ?>
+                        <tr>
+                            <td><?php echo esc_html($inq['id'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['organizerName'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['contactEmail'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['phone'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['organization'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['venueCity'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['eventType'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['preferredDate'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['message'] ?? ''); ?></td>
+                            <td><?php echo esc_html($inq['createdAt'] ?? ''); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php else : ?>
+            <p>No event inquiries submitted yet.</p>
+        <?php endif; ?>
+
+        <hr />
+        <h2>Back-in-Stock Waitlist</h2>
+        <?php if (!empty($waitlist)) : ?>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <form method="post">
+                    <?php wp_nonce_field('aapsarha_export_waitlist'); ?>
+                    <button type="submit" name="aapsarha_export_waitlist" value="1" class="button">Export Waitlist CSV</button>
+                </form>
+                <form method="post">
+                    <?php wp_nonce_field('aapsarha_clear_waitlist'); ?>
+                    <button type="submit" name="aapsarha_clear_waitlist" value="1" class="button" onclick="return confirm('Clear all back-in-stock waitlist entries?');">Clear All Waitlist</button>
+                </form>
+            </div>
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>SKU</th>
+                        <th>Subscribers</th>
+                        <th>Emails</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($waitlist as $product_id => $entries) :
+                        if (!is_array($entries) || empty($entries)) {
+                            continue;
+                        }
+                        $product = function_exists('wc_get_product') ? wc_get_product((int) $product_id) : null;
+                        $title = $product ? $product->get_name() : ('Product #' . $product_id);
+                        $sku = $product ? $product->get_sku() : '—';
+                        $emails = array_values(array_filter(array_map(function ($e) {
+                            return $e['contact'] ?? '';
+                        }, $entries)));
+                    ?>
+                        <tr>
+                            <td><?php echo esc_html($title); ?></td>
+                            <td><?php echo esc_html($sku ?: '—'); ?></td>
+                            <td><?php echo count($entries); ?></td>
+                            <td><?php echo esc_html(implode(', ', $emails)); ?></td>
+                            <td>
+                                <form method="post" style="display:inline;">
+                                    <?php wp_nonce_field('aapsarha_clear_waitlist'); ?>
+                                    <input type="hidden" name="waitlist_product_id" value="<?php echo esc_attr((string) $product_id); ?>" />
+                                    <button type="submit" name="aapsarha_clear_waitlist" value="1" class="button button-small">Clear</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php else : ?>
+            <p>No active back-in-stock waitlist subscribers.</p>
+        <?php endif; ?>
     </div>
     <?php
 }

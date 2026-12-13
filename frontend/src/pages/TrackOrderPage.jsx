@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Truck } from 'lucide-react';
 import { api } from '../lib/api';
 import { usePageMeta } from '../lib/usePageMeta';
 import { useAuthStore } from '../store/useAuthStore';
@@ -101,6 +102,37 @@ export default function TrackOrderPage() {
             <strong>Payment:</strong> <span className="uppercase">{order.paymentMethod}</span> · Total: ₹
             {order.total}
           </p>
+          {(order.tracking?.awbNumber || order.tracking?.courierName || order.tracking?.trackingUrl) && (
+            <div className="bg-[#FAF8F5] border border-[#E8E3D8] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#A68758] flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5" />
+                  Shipment Tracking
+                </p>
+                <p className="text-xs text-[#111111]">
+                  {order.tracking.courierName && (
+                    <span className="font-semibold">{order.tracking.courierName}</span>
+                  )}
+                  {order.tracking.courierName && order.tracking.awbNumber && ' · '}
+                  {order.tracking.awbNumber && (
+                    <span className="text-[#6B6560]">
+                      AWB: <code className="font-mono text-[#111111]">{order.tracking.awbNumber}</code>
+                    </span>
+                  )}
+                </p>
+              </div>
+              {order.tracking.trackingUrl && (
+                <a
+                  href={order.tracking.trackingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] text-[11px] font-bold uppercase tracking-wider transition-colors"
+                >
+                  Track Shipment →
+                </a>
+              )}
+            </div>
+          )}
           <div className="pt-2 border-t border-[#E8E3D8] space-y-1">
             {order.items.map((item) => (
               <div key={`${item.id}-${item.color}`} className="flex justify-between">

@@ -229,4 +229,64 @@ describe('Aapsarha Dev API', () => {
     expect(res.body.order.giftNote.length).toBe(150);
     expect(res.body.order.giftNote).not.toContain('<i>');
   });
+
+  it('includes tracking object on orders and updates tracking details', async () => {
+    const app = createApp();
+    const created = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'razorpay'
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.order.tracking).toEqual({
+      courierName: '',
+      awbNumber: '',
+      trackingUrl: ''
+    });
+
+    const updated = await request(app)
+      .patch(`/api/orders/${created.body.order.orderId}/tracking`)
+      .send({
+        courierName: 'Delhivery',
+        awbNumber: 'DLV987654',
+        trackingUrl: 'https://www.delhivery.com/track/package/DLV987654'
+      });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.order.tracking).toEqual({
+      courierName: 'Delhivery',
+      awbNumber: 'DLV987654',
+      trackingUrl: 'https://www.delhivery.com/track/package/DLV987654'
+    });
+
+    const fetched = await request(app).get(`/api/orders/${created.body.order.orderId}`);
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.order.tracking.awbNumber).toBe('DLV987654');
+  });
+
+  it('returns payment config with analytics settings', async () => {
+    const prevGa4 = process.env.AAPSARHA_GA4_ID;
+    const prevPixel = process.env.AAPSARHA_META_PIXEL_ID;
+    process.env.AAPSARHA_GA4_ID = 'G-TEST12345';
+    process.env.AAPSARHA_META_PIXEL_ID = '1122334455';
+
+    try {
+      const app = createApp();
+      const res = await request(app).get('/api/payment/config');
+      expect(res.status).toBe(200);
+      expect(res.body.codEnabled).toBe(true);
+      expect(res.body.analytics).toEqual({
+        ga4Id: 'G-TEST12345',
+        metaPixelId: '1122334455'
+      });
+    } finally {
+      if (prevGa4 === undefined) delete process.env.AAPSARHA_GA4_ID;
+      else process.env.AAPSARHA_GA4_ID = prevGa4;
+      if (prevPixel === undefined) delete process.env.AAPSARHA_META_PIXEL_ID;
+      else process.env.AAPSARHA_META_PIXEL_ID = prevPixel;
+    }
+  });
 });

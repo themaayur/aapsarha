@@ -413,6 +413,11 @@ export function createApp() {
           pincode: String(customer.pincode).trim()
         },
         giftNote: cleanGiftNote,
+        tracking: {
+          courierName: '',
+          awbNumber: '',
+          trackingUrl: ''
+        },
         ...summary,
         createdAt: new Date().toISOString()
       };
@@ -430,6 +435,34 @@ export function createApp() {
       return res.status(404).json({ error: 'Order not found. Try placing a test order first.' });
     }
     res.json({ order });
+  });
+
+  app.patch('/api/orders/:orderId/tracking', (req, res) => {
+    const order = orders.find((o) => o.orderId === req.params.orderId);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    const { courierName, awbNumber, trackingUrl } = req.body || {};
+    const cleanUrl = String(trackingUrl || '').trim();
+    const safeUrl = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : '';
+    order.tracking = {
+      courierName: sanitizeText(courierName, 80),
+      awbNumber: sanitizeText(awbNumber, 80),
+      trackingUrl: safeUrl
+    };
+    res.json({ order });
+  });
+
+  app.get('/api/payment/config', (_req, res) => {
+    res.json({
+      razorpayEnabled: false,
+      razorpayKeyId: '',
+      codEnabled: true,
+      analytics: {
+        ga4Id: process.env.AAPSARHA_GA4_ID || '',
+        metaPixelId: process.env.AAPSARHA_META_PIXEL_ID || ''
+      }
+    });
   });
 
   return app;

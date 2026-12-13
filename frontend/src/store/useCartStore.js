@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { trackEvent } from '../lib/analytics';
 
 const memoryStorage = {
   getItem: () => null,
@@ -88,6 +89,16 @@ export const useCartStore = create(
           });
         }
         set({ items, isOpen: openDrawer ? true : get().isOpen });
+        trackEvent('AddToCart', {
+          id: product.id,
+          sku: product.sku,
+          title: product.title,
+          category: product.category,
+          color: selectedColor,
+          quantity: addQty,
+          value: (Number(product.price) || 0) * addQty,
+          currency: 'INR'
+        });
       },
 
       updateQuantity: (id, color, quantity) => {
