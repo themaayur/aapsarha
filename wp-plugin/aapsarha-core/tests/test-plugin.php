@@ -9,7 +9,7 @@ define('MINUTE_IN_SECONDS', 60);
 
 $GLOBALS['__routes'] = [];
 $GLOBALS['__options'] = [
-    'admin_email'           => 'owner@aapsarha.com',
+    'admin_email'           => 'admin@aapsarha.com',
     'restricted_coupon_code'=> 'SPECIAL50',
     'allowed_coupon_phones' => '9373207697, 9876543210',
     'aapsarha_pop_up_events'=> [['id' => 6, 'venue' => 'Malpani Smartworks, Baner, Pune']],
@@ -183,7 +183,7 @@ function get_transient($k) { return $GLOBALS['__transients'][$k] ?? false; }
 function set_transient($k, $v) { $GLOBALS['__transients'][$k] = $v; }
 function delete_transient($k) { unset($GLOBALS['__transients'][$k]); return true; }
 function home_url() { return $GLOBALS['__home_url'] ?? 'https://aapsarha.com'; }
-function wp_mail($to, $sub, $body) { $GLOBALS['__mails'][] = [$to, $sub, $body]; return true; }
+function wp_mail($to, $sub, $body, $headers = []) { $GLOBALS['__mails'][] = [$to, $sub, $body, $headers]; return true; }
 function wp_get_post_terms() { return ['Necklace']; }
 function wp_get_attachment_image_url() { return 'https://api.aapsarha.com/img.png'; }
 function get_terms() { return [(object) ['name' => 'Necklace', 'slug' => 'necklace', 'count' => 51]]; }
@@ -278,7 +278,28 @@ assert_true($order_res->status === 201 && $order_res->data['requiresPayment'] ==
 
 // 6. Event inquiry + mail
 $evt_res = aapsarha_rest_submit_event_inquiry(new WP_REST_Request([], ['organizerName' => 'Riya', 'phone' => '9876543210', 'venueCity' => 'Hinjawadi, Pune']));
-assert_true($evt_res->status === 201 && count($GLOBALS['__mails']) === 1, 'saves event inquiry and notifies admin');
+assert_true(
+    $evt_res->status === 201
+    && count($GLOBALS['__mails']) === 1
+    && $GLOBALS['__mails'][0][0] === 'events@aapsarha.com'
+    && $GLOBALS['__mails'][0][0] !== 'admin@aapsarha.com'
+    && in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $GLOBALS['__mails'][0][3], true),
+    'saves event inquiry and notifies events@aapsarha.com with noreply From header'
+);
+$evt_reply_res = aapsarha_rest_submit_event_inquiry(new WP_REST_Request([], [
+    'organizerName' => 'Riya',
+    'contactEmail'  => 'riya@example.com',
+    'phone'         => '9876543210',
+    'venueCity'     => 'Baner, Pune',
+]));
+$evt_reply_mail = end($GLOBALS['__mails']);
+assert_true(
+    $evt_reply_res->status === 201
+    && $evt_reply_mail[0] === 'events@aapsarha.com'
+    && in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $evt_reply_mail[3], true)
+    && in_array('Reply-To: riya@example.com', (array) $evt_reply_mail[3], true),
+    'includes Reply-To header matching valid contactEmail on event inquiry'
+);
 
 // 7. Instagram fallback
 $ig = aapsarha_rest_get_instagram();
@@ -304,6 +325,7 @@ $last_mail = end($GLOBALS['__mails']);
 preg_match('/Verification Code:\s*(\d{6})/', $last_mail[1], $m);
 $otp_code = $m[1] ?? '';
 assert_true(strlen($otp_code) === 6, 'emails 6-digit OTP code');
+assert_true(in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with noreply From header');
 
 $cooldown_err = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
     'fullName' => 'Aditi Kulkarni',
@@ -504,7 +526,13 @@ assert_true(count($GLOBALS['__options']['aapsarha_stock_waitlist']['6304']) === 
 
 $mails_before = count($GLOBALS['__mails']);
 aapsarha_notify_stock_waitlist(6304, 'instock');
-assert_true(count($GLOBALS['__mails']) === $mails_before + 1 && empty($GLOBALS['__options']['aapsarha_stock_waitlist']['6304']), 'emails waitlisted subscribers on restock and clears queue');
+$wl_mail = end($GLOBALS['__mails']);
+assert_true(
+    count($GLOBALS['__mails']) === $mails_before + 1
+    && empty($GLOBALS['__options']['aapsarha_stock_waitlist']['6304'])
+    && in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $wl_mail[3], true),
+    'emails waitlisted subscribers on restock with noreply From header and clears queue'
+);
 
 // 13. Checkout Gift Note (sanitized, max 150 chars, saved to meta + order note + response)
 $long_note = '<b>Happy Birthday!</b> ' . str_repeat('A', 170);

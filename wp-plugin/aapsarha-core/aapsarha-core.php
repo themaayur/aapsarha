@@ -802,7 +802,8 @@ function aapsarha_notify_stock_waitlist($product_id, $stock_status, $product = n
             wp_mail(
                 $contact,
                 "Back in Stock: {$title} — Aapsarha",
-                "Good news! {$title} is back in stock at Aapsarha.\n\nShop now before it sells out again: {$product_url}\n\nWith love,\nAapsarha Pune"
+                "Good news! {$title} is back in stock at Aapsarha.\n\nShop now before it sells out again: {$product_url}\n\nWith love,\nAapsarha Pune",
+                ['From: Aapsarha <noreply@aapsarha.com>']
             );
         }
     }
@@ -851,12 +852,43 @@ function aapsarha_rest_submit_event_inquiry(WP_REST_Request $request) {
     $inquiries[] = $inquiry;
     update_option('aapsarha_event_inquiries', $inquiries, false);
 
-    $admin_email = get_option('admin_email');
-    if ($admin_email) {
+    $events_email = '';
+    if (defined('AAPSARHA_EVENTS_EMAIL')) {
+        $events_email = aapsarha_valid_email(AAPSARHA_EVENTS_EMAIL);
+    }
+    if (!$events_email) {
+        $events_email = aapsarha_valid_email(get_option('aapsarha_events_email', ''));
+    }
+    if (!$events_email) {
+        $events_email = 'events@aapsarha.com';
+    }
+
+    if (function_exists('wp_mail')) {
+        $headers = ['From: Aapsarha <noreply@aapsarha.com>'];
+        $safe_reply_email = aapsarha_valid_email($inquiry['contactEmail'] ?? '');
+        if ($safe_reply_email && !preg_match('/[\r\n]/', $safe_reply_email)) {
+            $headers[] = 'Reply-To: ' . $safe_reply_email;
+        }
+        $body_lines = [
+            "Organizer: {$name}",
+            "Phone: {$phone}",
+        ];
+        if ($inquiry['contactEmail'] !== '') {
+            $body_lines[] = "Email: {$inquiry['contactEmail']}";
+        }
+        if ($inquiry['organization'] !== '') {
+            $body_lines[] = "Organization: {$inquiry['organization']}";
+        }
+        $body_lines[] = "Venue: {$venue}";
+        $body_lines[] = "Type: {$inquiry['eventType']}";
+        $body_lines[] = "Date: {$inquiry['preferredDate']}";
+        $body_lines[] = "Notes: {$inquiry['message']}";
+
         wp_mail(
-            $admin_email,
+            $events_email,
             'New Aapsarha Event Inquiry: ' . $venue,
-            "Organizer: {$name}\nPhone: {$phone}\nVenue: {$venue}\nType: {$inquiry['eventType']}\nDate: {$inquiry['preferredDate']}\nNotes: {$inquiry['message']}"
+            implode("\n", $body_lines),
+            $headers
         );
     }
 
@@ -1421,6 +1453,9 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
 
 function aapsarha_valid_email($email) {
     $email = strtolower(trim((string) $email));
+    if ($email === '' || preg_match('/[\r\n\0]/', $email)) {
+        return '';
+    }
     if (function_exists('is_email')) {
         return is_email($email) ? $email : '';
     }
@@ -1488,7 +1523,8 @@ function aapsarha_rest_customer_otp_send(WP_REST_Request $request) {
         $sent = wp_mail(
             $email,
             'Your Aapsarha Verification Code: ' . $otp,
-            "{$greet}\n\nYour one-time verification code for Aapsarha is: {$otp}\n\nThis code is valid for 10 minutes and links your mobile number ({$phone}) with this email. Do not share this code with anyone.\n\n— Team Aapsarha"
+            "{$greet}\n\nYour one-time verification code for Aapsarha is: {$otp}\n\nThis code is valid for 10 minutes and links your mobile number ({$phone}) with this email. Do not share this code with anyone.\n\n— Team Aapsarha",
+            ['From: Aapsarha <noreply@aapsarha.com>']
         );
     }
 

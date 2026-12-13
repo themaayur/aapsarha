@@ -1066,4 +1066,23 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       delete window.fbq;
     }
   });
+
+  it('displays support@aapsarha.com in Footer and PolicyPage (privacy) without legacy emails', () => {
+    render(
+      <MemoryRouter initialEntries={['/policy/privacy']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    const main = screen.getByRole('main');
+    const footer = screen.getByRole('contentinfo');
+
+    expect(within(main).getByRole('heading', { name: 'Privacy Policy' })).toBeInTheDocument();
+    expect(within(main).getByText(/support@aapsarha\.com/i)).toBeInTheDocument();
+    expect(within(footer).getByText(/support@aapsarha\.com/i)).toBeInTheDocument();
+
+    for (const container of [main, footer]) {
+      expect(container.textContent).not.toMatch(/care@aapsarha\.com|hello@aapsarha\.com|collab@aapsarha\.com/i);
+    }
+  });
 });

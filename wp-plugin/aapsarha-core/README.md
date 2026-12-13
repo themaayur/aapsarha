@@ -7,7 +7,7 @@ Lightweight WooCommerce headless bridge plugin for `api.aapsarha.com` (and Local
 - `GET /categories` — Active product categories with counts
 - `GET /products` — Filterable catalog (`category`, `search`, `inStock`, `featured`, `sort`, `limit`), respecting `_show_on_website`
 - `GET /products/<slug>` — Single product + related items
-- `GET /events` & `POST /events/inquiries` — Pop-up events list + inquiry capture (emails `admin_email`)
+- `GET /events` & `POST /events/inquiries` — Pop-up events list + inquiry capture (emails `events@aapsarha.com`)
 - `GET /instagram` — Cached Instagram Graph API feed (set `AAPSARHA_INSTAGRAM_TOKEN` in `wp-config.php` or option `aapsarha_instagram_token`)
 - `POST /cart/summary` — Live WooCommerce subtotal, coupon (including phone-restricted `SPECIAL50`), and ₹89 / free-at-₹649 shipping
 - `POST /orders/checkout` — Creates a real `WC_Order` and returns `paymentUrl` for Razorpay / PhonePe checkout
