@@ -14,6 +14,36 @@ export function assetUrl(path) {
 let cachedProducts = null;
 let cachedEvents = null;
 const staticOrders = new Map();
+const STATIC_REVIEWS_KEY = 'aapsarha_static_reviews';
+
+function readStaticReviews(slug) {
+  try {
+    const raw = globalThis.localStorage?.getItem(STATIC_REVIEWS_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    return Array.isArray(map?.[slug]) ? map[slug] : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStaticReviews(slug, list) {
+  try {
+    const raw = globalThis.localStorage?.getItem(STATIC_REVIEWS_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[slug] = list;
+    globalThis.localStorage?.setItem(STATIC_REVIEWS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota / restricted environment errors
+  }
+}
+
+function buildStaticReviewStats(list) {
+  const totalReviews = list.length;
+  const averageRating = totalReviews
+    ? Math.round((list.reduce((sum, r) => sum + Number(r.rating || 0), 0) / totalReviews) * 10) / 10
+    : 0;
+  return { reviews: list, averageRating, totalReviews };
+}
 const getResponseCache = new Map();
 const inflightGets = new Map();
 const GET_CACHE_TTL_MS = 60_000;
@@ -209,7 +239,10 @@ export const api = {
   fetchProductReviews: (slug) =>
     withStaticFallback(
       () => request(`/products/${encodeURIComponent(slug)}/reviews`),
-      async () => ({ reviews: [], averageRating: 0, totalReviews: 0 })
+      async () => {
+        const list = readStaticReviews(slug);
+        return buildStaticReviewStats(list);
+      }
     ),
   submitProductReview: (slug, payload) =>
     withStaticFallback(
@@ -218,19 +251,23 @@ export const api = {
           method: 'POST',
           body: JSON.stringify(payload)
         }),
-      async () => ({
-        review: {
+      async () => {
+        const nextReview = {
           id: `REV-${Date.now()}`,
           author: payload?.author || 'Guest',
-          rating: Number(payload?.rating) || 5,
+          rating: Math.min(5, Math.max(1, Number(payload?.rating) || 5)),
           comment: payload?.comment || '',
           photoUrl: payload?.photoUrl || '',
           verified: false,
           createdAt: new Date().toISOString()
-        },
-        averageRating: Number(payload?.rating) || 5,
-        totalReviews: 1
-      })
+        };
+        const updated = [nextReview, ...readStaticReviews(slug)];
+        writeStaticReviews(slug, updated);
+        return {
+          review: nextReview,
+          ...buildStaticReviewStats(updated)
+        };
+      }
     ),
   subscribeStockWaitlist: (slug, contact) =>
     withStaticFallback(
