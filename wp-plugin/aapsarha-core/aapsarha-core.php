@@ -14,35 +14,57 @@ define('AAPSARHA_FREE_SHIPPING_THRESHOLD', 649);
 define('AAPSARHA_FLAT_SHIPPING_FEE', 89);
 
 /**
+ * Emit CORS and security headers for headless frontend requests on /wp-json/aapsarha/v1/*
+ */
+function aapsarha_send_cors_headers() {
+    $opt_origin = function_exists('get_option') ? trim((string) get_option('aapsarha_frontend_origin', '*')) : '*';
+    $configured = defined('AAPSARHA_FRONTEND_ORIGIN') ? AAPSARHA_FRONTEND_ORIGIN : ($opt_origin ?: '*');
+    $req_origin = isset($_SERVER['HTTP_ORIGIN']) ? trim((string) $_SERVER['HTTP_ORIGIN']) : '';
+
+    if ($configured === '*') {
+        header('Access-Control-Allow-Origin: *');
+    } else {
+        $allowed = array_filter(array_map('trim', explode(',', $configured)));
+        if ($req_origin && in_array($req_origin, $allowed, true)) {
+            header('Access-Control-Allow-Origin: ' . $req_origin);
+            header('Vary: Origin');
+        } elseif (!empty($allowed)) {
+            header('Access-Control-Allow-Origin: ' . $allowed[0]);
+            header('Vary: Origin');
+        }
+    }
+
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Aapsarha-Token');
+    header('Access-Control-Max-Age: 86400');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+}
+
+add_action('init', function () {
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : '';
+    $uri = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
+    if ($method === 'OPTIONS' && strpos($uri, '/wp-json/aapsarha/v1/') !== false) {
+        aapsarha_send_cors_headers();
+        if (function_exists('status_header')) {
+            status_header(204);
+        } else {
+            header('HTTP/1.1 204 No Content');
+        }
+        exit;
+    }
+}, 1);
+
+/**
  * Enable CORS and security headers for headless frontend requests on /wp-json/aapsarha/v1/*
  */
 add_action('rest_api_init', function () {
     add_filter('rest_pre_serve_request', function ($served, $result, $request) {
         $route = $request->get_route();
         if (strpos($route, '/aapsarha/v1/') === 0) {
-            $opt_origin = function_exists('get_option') ? trim((string) get_option('aapsarha_frontend_origin', '*')) : '*';
-            $configured = defined('AAPSARHA_FRONTEND_ORIGIN') ? AAPSARHA_FRONTEND_ORIGIN : ($opt_origin ?: '*');
-            $req_origin = isset($_SERVER['HTTP_ORIGIN']) ? trim((string) $_SERVER['HTTP_ORIGIN']) : '';
-
-            if ($configured === '*') {
-                header('Access-Control-Allow-Origin: *');
-            } else {
-                $allowed = array_filter(array_map('trim', explode(',', $configured)));
-                if ($req_origin && in_array($req_origin, $allowed, true)) {
-                    header('Access-Control-Allow-Origin: ' . $req_origin);
-                    header('Vary: Origin');
-                } elseif (!empty($allowed)) {
-                    header('Access-Control-Allow-Origin: ' . $allowed[0]);
-                    header('Vary: Origin');
-                }
-            }
-
-            header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-            header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Aapsarha-Token');
-            header('X-Content-Type-Options: nosniff');
-            header('X-Frame-Options: SAMEORIGIN');
-            header('Referrer-Policy: strict-origin-when-cross-origin');
-            header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+            aapsarha_send_cors_headers();
 
             if (
                 $request->get_method() === 'GET' &&
