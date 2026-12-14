@@ -141,8 +141,11 @@ class MockOrder {
     public function get_date_created() { return null; }
 }
 
+$GLOBALS['__filters'] = [];
+$GLOBALS['__is_logged_in'] = false;
 function add_action($hook, $cb, $prio = 10) { if ($hook === 'rest_api_init' && $prio === 10) $cb(); }
-function add_filter() {}
+function add_filter($hook, $cb, $prio = 10, $accepted_args = 1) { $GLOBALS['__filters'][$hook][] = $cb; }
+function is_user_logged_in() { return !empty($GLOBALS['__is_logged_in']); }
 function register_rest_route($ns, $route, $args) { $GLOBALS['__routes'][$ns . $route] = $args['callback']; }
 function rest_ensure_response($data) { return new WP_REST_Response($data, 200); }
 function is_wp_error($v) { return $v instanceof WP_Error; }
@@ -638,4 +641,34 @@ assert_true(
     'renders Event Inquiries and Back-in-Stock Waitlist tables in Aapsarha Settings'
 );
 
-echo "ALL 49 PHP PLUGIN TESTS PASSED\n";
+// 16. Block WP REST User Enumeration (/wp/v2/users) when logged out
+$sample_endpoints = [
+    '/wp/v2/users'               => ['callback' => 'users'],
+    '/wp/v2/users/(?P<id>[\d]+)' => ['callback' => 'user_single'],
+    '/aapsarha/v1/products'      => ['callback' => 'products'],
+];
+$GLOBALS['__is_logged_in'] = false;
+$filtered_logged_out = $sample_endpoints;
+foreach ($GLOBALS['__filters']['rest_endpoints'] ?? [] as $cb) {
+    $filtered_logged_out = $cb($filtered_logged_out);
+}
+assert_true(
+    !isset($filtered_logged_out['/wp/v2/users'])
+    && !isset($filtered_logged_out['/wp/v2/users/(?P<id>[\d]+)'])
+    && isset($filtered_logged_out['/aapsarha/v1/products']),
+    'removes /wp/v2/users endpoints when logged out'
+);
+
+$GLOBALS['__is_logged_in'] = true;
+$filtered_logged_in = $sample_endpoints;
+foreach ($GLOBALS['__filters']['rest_endpoints'] ?? [] as $cb) {
+    $filtered_logged_in = $cb($filtered_logged_in);
+}
+assert_true(
+    isset($filtered_logged_in['/wp/v2/users'])
+    && isset($filtered_logged_in['/wp/v2/users/(?P<id>[\d]+)']),
+    'preserves /wp/v2/users endpoints when logged in'
+);
+$GLOBALS['__is_logged_in'] = false;
+
+echo "ALL 51 PHP PLUGIN TESTS PASSED\n";

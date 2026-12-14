@@ -41,6 +41,9 @@ function aapsarha_send_cors_headers() {
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    if ((function_exists('is_ssl') && is_ssl()) || (isset($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) === 'on')) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
 }
 
 add_action('init', function () {
@@ -58,6 +61,17 @@ add_action('init', function () {
 }, 1);
 
 /**
+ * Block WP REST user enumeration (/wp/v2/users) for unauthenticated requests.
+ */
+add_filter('rest_endpoints', function ($endpoints) {
+    if (!function_exists('is_user_logged_in') || !is_user_logged_in()) {
+        unset($endpoints['/wp/v2/users']);
+        unset($endpoints['/wp/v2/users/(?P<id>[\d]+)']);
+    }
+    return $endpoints;
+});
+
+/**
  * Enable CORS and security headers for headless frontend requests on /wp-json/aapsarha/v1/*
  */
 add_action('rest_api_init', function () {
@@ -68,9 +82,12 @@ add_action('rest_api_init', function () {
 
             if (
                 $request->get_method() === 'GET' &&
-                preg_match('#^/aapsarha/v1/(products|categories|events|instagram)#', $route)
+                preg_match('#^/aapsarha/v1/(products(/[^/]+)?|categories|events|instagram)$#', $route)
             ) {
-                header('Cache-Control: public, max-age=60, stale-while-revalidate=300');
+                header('Cache-Control: public, max-age=30, stale-while-revalidate=60');
+            } else {
+                header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+                header('X-LiteSpeed-Cache-Control: no-cache');
             }
         }
         return $served;
