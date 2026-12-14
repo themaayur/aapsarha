@@ -94,12 +94,14 @@ export default function EventsPage() {
 
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {events.map((evt) => (
-          <article key={evt.id} className="bg-white p-6 rounded-xl border border-[#E8E3D8] space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#F8F6F0] border border-[#E8E3D8] text-[#A68758]">
+          <article key={evt.id} className="bg-white p-6 rounded-xl border border-[#E8E3D8] space-y-3 min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#F8F6F0] border border-[#E8E3D8] text-[#A68758] shrink-0 whitespace-nowrap">
                 {evt.code} · Completed
               </span>
-              <span className="text-xs text-[#6B6560]">{evt.title}</span>
+              <span className="text-xs text-[#6B6560] min-w-0 truncate text-right" title={evt.title}>
+                {evt.title}
+              </span>
             </div>
             <h2 className="font-bold text-base text-[#111111] flex items-start gap-2">
               <MapPin className="w-4 h-4 text-[#C5A87E] shrink-0 mt-0.5" />
@@ -163,7 +165,7 @@ export default function EventsPage() {
                 required
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="9876543210"
+                placeholder="10-digit mobile number"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>

@@ -6,6 +6,7 @@ import { useCartStore } from './store/useCartStore';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
 import CartDrawer from './components/CartDrawer';
+import LoginModal from './components/LoginModal';
 import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
@@ -91,6 +92,7 @@ export function AppRoutes() {
       <AnnouncementBar />
       <Navbar />
       <CartDrawer />
+      <LoginModal />
       <main key={location.pathname} className="flex-1 animate-page-enter">
         <Routes location={location}>
           <Route path="/" element={<HomePage />} />

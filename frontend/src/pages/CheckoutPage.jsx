@@ -9,6 +9,7 @@ import { usePageMeta } from '../lib/usePageMeta';
 import { useCartStore, computeTotals } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { CategoryVisual } from '../components/ProductCard';
+import { buildShareBagUrl } from '../components/CartDrawer';
 import SmartImage from '../components/SmartImage';
 
 function loadRazorpayScript() {
@@ -55,6 +56,11 @@ export default function CheckoutPage() {
   const [paymentConfig, setPaymentConfig] = useState({ razorpayEnabled: true, codEnabled: true });
   const [submitting, setSubmitting] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const isInputFocusedRef = useRef(false);
+  isInputFocusedRef.current = isInputFocused;
+  const baseViewportHeightRef = useRef(
+    typeof window !== 'undefined' ? (window.visualViewport?.height || window.innerHeight) : 0
+  );
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [isGift, setIsGift] = useState(false);
@@ -96,6 +102,52 @@ export default function CheckoutPage() {
       }
     }).catch(() => {});
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const isTextField = (el) =>
+      Boolean(el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && el.type !== 'radio');
+
+    const onFocusIn = (e) => {
+      if (isTextField(e.target)) {
+        setIsInputFocused(true);
+      }
+    };
+    const onFocusOut = () => {
+      setTimeout(() => {
+        if (!isTextField(document.activeElement)) {
+          setIsInputFocused(false);
+        }
+      }, 80);
+    };
+
+    const vv = window.visualViewport;
+    if (vv) {
+      baseViewportHeightRef.current = Math.max(baseViewportHeightRef.current, vv.height);
+    }
+    const onViewportResize = () => {
+      if (!vv) return;
+      if (!isInputFocusedRef.current) {
+        baseViewportHeightRef.current = vv.height;
+        return;
+      }
+      if (vv.height > baseViewportHeightRef.current) {
+        baseViewportHeightRef.current = vv.height;
+      }
+      if (baseViewportHeightRef.current > 0 && vv.height >= baseViewportHeightRef.current - 100) {
+        setIsInputFocused(false);
+      }
+    };
+
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    vv?.addEventListener('resize', onViewportResize);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      vv?.removeEventListener('resize', onViewportResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -624,6 +676,7 @@ export default function CheckoutPage() {
                 required
                 value={form.fullName}
                 onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                placeholder="Full Name"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>
@@ -633,7 +686,7 @@ export default function CheckoutPage() {
                 required
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="9876543210"
+                placeholder="10-digit mobile number"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>
@@ -654,6 +707,7 @@ export default function CheckoutPage() {
                 required
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Street address"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>
@@ -671,7 +725,7 @@ export default function CheckoutPage() {
                 required
                 value={form.pincode}
                 onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                placeholder="412105"
+                placeholder="6-digit pincode"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>
@@ -859,7 +913,7 @@ export default function CheckoutPage() {
               </div>
               <p className="flex items-start gap-1.5 text-[11px] text-[#6B6560] bg-[#FAF8F5] border border-[#E8E3D8] rounded-lg px-2.5 py-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#A68758] shrink-0 mt-0.5" />
-                <span>Estimated Delivery: 3–5 business days (Dispatched from Pune in 24–48 hrs)</span>
+                <span>Processed in 1–2 days · Reaches you within a week based on your location.</span>
               </p>
               <div className="flex justify-between text-base font-bold text-[#111111] pt-2 border-t border-[#E8E3D8]">
                 <span>Total</span>
@@ -877,7 +931,9 @@ export default function CheckoutPage() {
 
             <div className="text-center pt-1">
               <a
-                href={`https://wa.me/919373207697?text=${encodeURIComponent('Hi Aapsarha, I need help with my order at checkout.')}`}
+                href={`https://wa.me/919373207697?text=${encodeURIComponent(
+                  `Hi Aapsarha, I need help with my order at checkout.\n\nMy Bag: ${buildShareBagUrl(items)}`
+                )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs text-[#6B6560] hover:text-[#111111] underline underline-offset-4 transition-colors"

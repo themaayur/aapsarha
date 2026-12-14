@@ -1558,17 +1558,41 @@ function aapsarha_rest_customer_otp_send(WP_REST_Request $request) {
 
     $greet = $full_name ? "Hi {$full_name}," : 'Hi there,';
     $sent = true;
+    $mail_error = '';
+    $on_mail_failed = function ($wp_error) use (&$mail_error) {
+        if (is_wp_error($wp_error)) {
+            $mail_error = method_exists($wp_error, 'get_error_message')
+                ? $wp_error->get_error_message()
+                : (string) ($wp_error->message ?? '');
+        }
+    };
     if (function_exists('wp_mail')) {
+        if (function_exists('add_action')) {
+            add_action('wp_mail_failed', $on_mail_failed);
+        }
         $sent = wp_mail(
             $email,
             'Your Aapsarha Verification Code: ' . $otp,
             "{$greet}\n\nYour one-time verification code for Aapsarha is: {$otp}\n\nThis code is valid for 10 minutes and links your mobile number ({$phone}) with this email. Do not share this code with anyone.\n\n— Team Aapsarha",
-            ['From: Aapsarha <noreply@aapsarha.com>']
+            [
+                'Content-Type: text/plain; charset=UTF-8',
+                'From: Aapsarha <noreply@aapsarha.com>',
+                'Reply-To: Aapsarha Support <support@aapsarha.com>',
+            ]
         );
+        if (function_exists('remove_action')) {
+            remove_action('wp_mail_failed', $on_mail_failed);
+        }
     }
 
     if ($sent === false) {
-        return new WP_Error('mail_failed', 'Could not send OTP email right now. Please try again shortly.', ['status' => 500]);
+        if (function_exists('delete_transient')) {
+            delete_transient($otp_key);
+        }
+        if ($mail_error !== '') {
+            error_log('Aapsarha OTP wp_mail_failed: ' . $mail_error);
+        }
+        return new WP_Error('otp_send_failed', 'Could not send OTP email right now. Please try again shortly.', ['status' => 500]);
     }
 
     return rest_ensure_response([

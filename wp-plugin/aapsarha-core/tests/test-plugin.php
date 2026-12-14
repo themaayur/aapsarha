@@ -144,6 +144,7 @@ class MockOrder {
 $GLOBALS['__filters'] = [];
 $GLOBALS['__is_logged_in'] = false;
 function add_action($hook, $cb, $prio = 10) { if ($hook === 'rest_api_init' && $prio === 10) $cb(); }
+function remove_action($hook, $cb, $prio = 10) { return true; }
 function add_filter($hook, $cb, $prio = 10, $accepted_args = 1) { $GLOBALS['__filters'][$hook][] = $cb; }
 function is_user_logged_in() { return !empty($GLOBALS['__is_logged_in']); }
 function register_rest_route($ns, $route, $args) { $GLOBALS['__routes'][$ns . $route] = $args['callback']; }
@@ -186,7 +187,8 @@ function get_transient($k) { return $GLOBALS['__transients'][$k] ?? false; }
 function set_transient($k, $v) { $GLOBALS['__transients'][$k] = $v; }
 function delete_transient($k) { unset($GLOBALS['__transients'][$k]); return true; }
 function home_url() { return $GLOBALS['__home_url'] ?? 'https://aapsarha.com'; }
-function wp_mail($to, $sub, $body, $headers = []) { $GLOBALS['__mails'][] = [$to, $sub, $body, $headers]; return true; }
+$GLOBALS['__wp_mail_return'] = true;
+function wp_mail($to, $sub, $body, $headers = []) { $GLOBALS['__mails'][] = [$to, $sub, $body, $headers]; return $GLOBALS['__wp_mail_return']; }
 function wp_get_post_terms() { return ['Necklace']; }
 function wp_get_attachment_image_url() { return 'https://api.aapsarha.com/img.png'; }
 function get_terms() { return [(object) ['name' => 'Necklace', 'slug' => 'necklace', 'count' => 51]]; }
@@ -329,6 +331,8 @@ preg_match('/Verification Code:\s*(\d{6})/', $last_mail[1], $m);
 $otp_code = $m[1] ?? '';
 assert_true(strlen($otp_code) === 6, 'emails 6-digit OTP code');
 assert_true(in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with noreply From header');
+assert_true(in_array('Reply-To: Aapsarha Support <support@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with Reply-To header');
+assert_true(in_array('Content-Type: text/plain; charset=UTF-8', (array) $last_mail[3], true), 'sends OTP email with UTF-8 Content-Type header');
 
 $cooldown_err = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
     'fullName' => 'Aditi Kulkarni',
@@ -671,4 +675,28 @@ assert_true(
 );
 $GLOBALS['__is_logged_in'] = false;
 
-echo "ALL 51 PHP PLUGIN TESTS PASSED\n";
+// 17. Failed wp_mail in OTP send returns otp_send_failed (500) and clears cooldown transient
+$GLOBALS['__wp_mail_return'] = false;
+$failed_otp_res = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'fullName' => 'Failed Mail User',
+    'phone'    => '9123456780',
+    'email'    => 'failtest@example.com',
+]));
+assert_true(
+    is_wp_error($failed_otp_res)
+    && $failed_otp_res->code === 'otp_send_failed'
+    && ($failed_otp_res->data['status'] ?? 0) === 500,
+    'returns otp_send_failed (500) when wp_mail returns false'
+);
+$GLOBALS['__wp_mail_return'] = true;
+$retry_otp_res = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'fullName' => 'Failed Mail User',
+    'phone'    => '9123456780',
+    'email'    => 'failtest@example.com',
+]));
+assert_true(
+    !is_wp_error($retry_otp_res) && ($retry_otp_res->data['sent'] ?? false) === true,
+    'clears OTP cooldown transient after wp_mail failure so immediate retry succeeds'
+);
+
+echo "ALL 54 PHP PLUGIN TESTS PASSED\n";

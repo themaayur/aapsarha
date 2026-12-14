@@ -168,8 +168,17 @@ function mockFetchImplementation(url, options = {}) {
 
 describe('Aapsarha Storefront & Cart Logic', () => {
   beforeEach(() => {
+    document.body.style.overflow = '';
     useCartStore.setState({ items: [], isOpen: false, couponCode: '', discount: 0 });
-    useAuthStore.setState({ user: null, orders: [], wishlist: [] });
+    useAuthStore.setState({
+      user: null,
+      token: null,
+      orders: [],
+      wishlist: [],
+      notifiedProductIds: [],
+      loginModalOpen: false,
+      loginModalReason: ''
+    });
     vi.stubGlobal('fetch', vi.fn(mockFetchImplementation));
     vi.stubGlobal('scrollTo', vi.fn());
   });
@@ -207,7 +216,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     expect(screen.getByRole('link', { name: /Invite Us Now/i })).toBeInTheDocument();
   });
 
-  it('allows adding from ProductDetailPage with color selection and opens CartDrawer', async () => {
+  it('allows adding from ProductDetailPage with color selection without auto-opening CartDrawer', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
@@ -219,13 +228,20 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       expect(screen.getByRole('heading', { name: 'Victorian Bloom Locket' })).toBeInTheDocument();
     });
 
+    const addBtn = screen.getAllByRole('button', { name: /Add to Bag/i })[0];
+    expect(addBtn.querySelector('svg.lucide-shopping-bag')).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Pink' }));
     await user.click(screen.getByRole('button', { name: 'Increase quantity' }));
-    await user.click(screen.getAllByRole('button', { name: /Add to Bag/i })[0]);
+    await user.click(addBtn);
 
+    expect(screen.queryByRole('dialog', { name: 'Shopping Bag' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('cart-badge')).toHaveTextContent('2');
+    expect(screen.getByText(/In your bag \(2\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /View Bag/i }));
     const drawer = screen.getByRole('dialog', { name: 'Shopping Bag' });
     expect(drawer).toBeInTheDocument();
-    expect(screen.getByTestId('cart-badge')).toHaveTextContent('2');
     expect(within(drawer).getByText(/You’ve unlocked Free Express Delivery!/i)).toBeInTheDocument();
 
     await user.click(drawer.parentElement);
@@ -832,7 +848,9 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /Notify Me/i }));
-    expect(screen.getByText(/Sign in with your account email to get restock alerts/i)).toBeInTheDocument();
+    const loginDialog = screen.getByRole('dialog', { name: /Sign in/i });
+    expect(within(loginDialog).getByText(/Sign in with your account email to get restock alerts/i)).toBeInTheDocument();
+    await user.click(within(loginDialog).getByRole('button', { name: /Close login modal/i }));
     expect(screen.queryByRole('button', { name: /Write a Review/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Sign in to review delivered purchases/i)).toBeInTheDocument();
     unmount();
@@ -916,10 +934,11 @@ describe('Aapsarha Storefront & Cart Logic', () => {
       expect(document.title).toBe('Checkout — Aapsarha');
     });
 
-    // Delivery ETA and WhatsApp help link in Order Summary
-    expect(screen.getByText(/Estimated Delivery: 3–5 business days/i)).toBeInTheDocument();
+    // Delivery ETA and WhatsApp help link (with shareable bag URL) in Order Summary
+    expect(screen.getByText(/Processed in 1–2 days · Reaches you within a week based on your location\./i)).toBeInTheDocument();
     const waLink = screen.getByRole('link', { name: /Need help with your order\? Chat on WhatsApp/i });
     expect(waLink.getAttribute('href')).toContain('https://wa.me/919373207697');
+    expect(waLink.getAttribute('href')).toContain(encodeURIComponent('?bag='));
 
     // Gift note checkbox + 150-char counter
     await user.click(screen.getByLabelText(/Sending as a gift\? Add a free note/i));
@@ -1084,5 +1103,78 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     for (const container of [main, footer]) {
       expect(container.textContent).not.toMatch(/care@aapsarha\.com|hello@aapsarha\.com|collab@aapsarha\.com/i);
     }
+  });
+
+  it('hides price on sold-out ProductCard, puts Product Description first on PDP, and removes regional/address clutter', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options) => {
+        if (String(url).includes('/products') && !String(url).includes('/products/')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                total: 1,
+                products: [
+                  {
+                    ...MOCK_PRODUCTS[0],
+                    slug: 'sold-out-locket',
+                    title: 'Sold Out Locket',
+                    stockStatus: 'outofstock',
+                    stockQuantity: 0
+                  }
+                ]
+              })
+          });
+        }
+        return mockFetchImplementation(url, options);
+      })
+    );
+
+    const shopRender = render(
+      <MemoryRouter initialEntries={['/shop']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Sold Out Locket')).toBeInTheDocument();
+    });
+
+    // Sold-out card hides price and opens LoginModal on Wishlist/Notify Me
+    expect(screen.queryByText('₹499')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Notify Me/i }));
+    expect(screen.getByRole('dialog', { name: /Sign in/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Close login modal/i }));
+
+    // Mobile nav has no "· Pune"
+    expect(screen.queryByText(/Everyday Premium Jewelry · Pune/i)).not.toBeInTheDocument();
+    shopRender.unmount();
+
+    // PDP has Product Description as first accordion item and no "Processed in 1–3 business days"
+    const pdpRender = render(
+      <MemoryRouter initialEntries={['/product/victorian-bloom-locket']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Victorian Bloom Locket' })).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Processed in 1–3 business days/i)).not.toBeInTheDocument();
+    const summaries = Array.from(document.querySelectorAll('details > summary')).map((el) => el.textContent.trim());
+    expect(summaries[0]).toBe('Product Description');
+    pdpRender.unmount();
+
+    // /about mentions Pune, Maharashtra without exact street/sector address
+    render(
+      <MemoryRouter initialEntries={['/about']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    const aboutMain = screen.getByRole('main');
+    expect(aboutMain.textContent).toMatch(/Pune, Maharashtra/i);
+    expect(aboutMain.textContent).not.toMatch(/Moshi Pradhikaran|Sector 4/i);
   });
 });

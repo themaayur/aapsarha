@@ -55,11 +55,15 @@ export default function Navbar() {
         <div
           aria-hidden="true"
           onClick={() => setSearchOpen(false)}
-          className="fixed inset-0 z-30 bg-black/75 backdrop-blur-xs transition-opacity duration-200"
+          className="fixed inset-0 z-40 bg-black/75 backdrop-blur-xs transition-opacity duration-200"
         />
       )}
 
-      <header className="sticky top-0 z-40 bg-[#F8F6F0]/95 backdrop-blur-md border-b border-[#E8E3D8]">
+      <header
+        className={`${
+          searchOpen ? 'fixed top-0 inset-x-0 z-50' : 'sticky top-0 z-40'
+        } bg-[#F8F6F0]/95 backdrop-blur-md border-b border-[#E8E3D8]`}
+      >
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-1 justify-self-start min-w-0">
             <button
@@ -258,7 +262,7 @@ export default function Navbar() {
           </div>
 
           <p className="text-[11px] text-[#6B6560] border-t border-[#E8E3D8] pt-3">
-            Everyday Premium Jewelry · Pune
+            Everyday Premium Jewelry
           </p>
         </nav>
       </div>

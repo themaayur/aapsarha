@@ -20,6 +20,7 @@ export function buildShareBagUrl(items) {
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQuantity, removeItem, addItem, syncCartWithCatalog, discount } = useCartStore();
   const user = useAuthStore((s) => s.user);
+  const openLoginModal = useAuthStore((s) => s.openLoginModal);
   useBodyScrollLock(isOpen);
   const [upsells, setUpsells] = useState([]);
   const [catalogImages, setCatalogImages] = useState({});
@@ -213,13 +214,16 @@ export default function CartDrawer() {
                 <User className="w-4 h-4 text-[#A68758] shrink-0" />
                 <p className="text-xs text-[#6B6560]">Login to save your cart for later</p>
               </div>
-              <Link
-                to="/account?redirect=bag"
-                onClick={closeCart}
+              <button
+                type="button"
+                onClick={() => {
+                  closeCart();
+                  openLoginModal('Sign in to save your bag and sync your wishlist across devices.');
+                }}
                 className="px-3 py-1.5 rounded-lg bg-[#EFECE4] hover:bg-[#111111] hover:text-[#F8F6F0] active:scale-95 text-[11px] font-bold text-[#111111] transition-all shrink-0"
               >
                 Login
-              </Link>
+              </button>
             </div>
           )}
 

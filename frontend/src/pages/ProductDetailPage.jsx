@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { Minus, Plus, Heart, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Star, Bell, Check } from 'lucide-react';
+import { Minus, Plus, Heart, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Star, Bell, Check, ShoppingBag } from 'lucide-react';
 import { api, assetUrl, getCachedProductsSync } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
 import { getColorHex, resolveVariantImage } from '../lib/colors';
@@ -48,11 +48,14 @@ export default function ProductDetailPage() {
   const previewProduct = location.state?.product && location.state.product.slug === slug ? location.state.product : null;
 
   const addItem = useCartStore((s) => s.addItem);
+  const items = useCartStore((s) => s.items);
+  const openCart = useCartStore((s) => s.openCart);
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
   const orders = useAuthStore((s) => s.orders || []);
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
+  const openLoginModal = useAuthStore((s) => s.openLoginModal);
   const notifiedProductIds = useAuthStore((s) => s.notifiedProductIds || []);
   const markProductNotified = useAuthStore((s) => s.markProductNotified);
 
@@ -70,6 +73,7 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(!previewProduct);
   const [error, setError] = useState('');
   const [wishlistPrompt, setWishlistPrompt] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
   const touchStartRef = useRef({ x: 0, y: 0 });
   const swipedRef = useRef(false);
   const lastViewedIdRef = useRef(null);
@@ -133,6 +137,7 @@ export default function ProductDetailPage() {
     setError('');
     setQuantity(1);
     setWishlistPrompt(false);
+    setJustAdded(false);
     setLightboxOpen(false);
     setLightboxZoomed(false);
     setWaitlistMessage('');
@@ -286,6 +291,16 @@ export default function ProductDetailPage() {
 
   const inStock = product.stockStatus === 'instock';
   const maxStock = Number(product.stockQuantity) > 0 ? Number(product.stockQuantity) : 10;
+  const cartQtyForProduct = items
+    .filter((i) => i.id === product.id)
+    .reduce((sum, i) => sum + i.quantity, 0);
+
+  const handleAddToBag = () => {
+    if (!inStock) return;
+    addItem(product, quantity, selectedColor, { openDrawer: false });
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 2000);
+  };
 
   const handleBuyNow = () => {
     useCartStore.getState().closeCart();
@@ -320,6 +335,7 @@ export default function ProductDetailPage() {
 
   const handleWaitlistSubmit = async () => {
     if (!user || !user.email) {
+      openLoginModal?.('Sign in with your account email to get restock alerts.');
       setWaitlistLoginPrompt(true);
       setWaitlistError('');
       return;
@@ -623,10 +639,19 @@ export default function ProductDetailPage() {
               <button
                 type="button"
                 disabled={!inStock}
-                onClick={() => addItem(product, quantity, selectedColor)}
-                className="flex-1 bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all py-3.5 px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={handleAddToBag}
+                className="flex-1 h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all px-4 sm:px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {inStock ? 'Add to Bag ✦' : 'Out of Stock'}
+                <ShoppingBag className="w-4 h-4 shrink-0" />
+                <span>
+                  {!inStock
+                    ? 'Out of Stock'
+                    : justAdded
+                      ? 'Added to Bag ✓'
+                      : cartQtyForProduct > 0
+                        ? `In Bag (${cartQtyForProduct}) · Add More`
+                        : 'Add to Bag'}
+                </span>
               </button>
 
               <button
@@ -637,6 +662,7 @@ export default function ProductDetailPage() {
                   toggleWishlist(product);
                   if (!wasSaved && !user) {
                     setWishlistPrompt(true);
+                    openLoginModal?.('Sign in to save your wishlist across devices.');
                   }
                 }}
                 className="w-12 h-12 rounded-lg border border-[#D8D1C5] bg-white hover:bg-[#F4F1EA] active:scale-95 flex items-center justify-center transition-all shrink-0"
@@ -651,12 +677,32 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
+            {inStock && cartQtyForProduct > 0 && (
+              <div className="px-3 py-2 rounded-lg bg-[#FAF8F5] border border-[#E8E3D8] flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#111111]">
+                  <Check className="w-3.5 h-3.5 text-[#2D6A4F] shrink-0" />
+                  <span>In your bag ({cartQtyForProduct})</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={openCart}
+                  className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0"
+                >
+                  View Bag →
+                </button>
+              </div>
+            )}
+
             {wishlistPrompt && !user && (
               <div className="p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E8E3D8] flex items-center justify-between gap-2 text-xs">
                 <span className="text-[#6B6560]">Saved! Sign in to keep your wishlist across devices.</span>
-                <Link to="/account?tab=wishlist" className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openLoginModal?.('Sign in to save your wishlist across devices.')}
+                  className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0"
+                >
                   Sign In →
-                </Link>
+                </button>
               </div>
             )}
 
@@ -701,9 +747,13 @@ export default function ProductDetailPage() {
                 {waitlistLoginPrompt && (!user || !user.email) && (
                   <div className="p-2.5 rounded-lg bg-white border border-[#E8E3D8] flex items-center justify-between gap-2 text-xs">
                     <span className="text-[#6B6560]">Sign in with your account email to get restock alerts.</span>
-                    <Link to="/account" className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openLoginModal?.('Sign in with your account email to get restock alerts.')}
+                      className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0"
+                    >
                       Sign In →
-                    </Link>
+                    </button>
                   </div>
                 )}
 
@@ -713,10 +763,18 @@ export default function ProductDetailPage() {
           </div>
 
           <p className="text-xs text-[#6B6560] border-t border-[#E8E3D8] pt-4">
-            Anti-tarnish · Waterproof · {product.material} · Processed in 1–3 business days
+            Anti-tarnish · Waterproof · {product.material}
           </p>
 
           <div className="border-t border-[#E8E3D8] pt-4 space-y-3 text-xs text-[#6B6560]">
+            {product.description && (
+              <details open className="border-b border-[#E8E3D8] pb-3">
+                <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
+                  Product Description
+                </summary>
+                <p className="pt-2 leading-relaxed">{product.description}</p>
+              </details>
+            )}
             <details className="border-b border-[#E8E3D8] pb-3">
               <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
                 Dimensions & Fit
@@ -731,14 +789,6 @@ export default function ProductDetailPage() {
                 Crafted in {product.material || '18K PVD gold-plated 316L stainless steel'} — hypoallergenic, nickel-free, waterproof, and sweatproof. Safe for daily wear and showers; gently rinse after saltwater or chlorine, avoid direct perfume spray, and wipe dry with a soft microfiber cloth before storing in your Aapsarha pouch.
               </p>
             </details>
-            {product.description && (
-              <details open className="border-b border-[#E8E3D8] pb-3">
-                <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
-                  Product Description
-                </summary>
-                <p className="pt-2 leading-relaxed">{product.description}</p>
-              </details>
-            )}
             <details className="border-b border-[#E8E3D8] pb-3">
               <summary className="font-bold text-[#111111] uppercase tracking-wider cursor-pointer">
                 Shipping & Returns
@@ -786,9 +836,13 @@ export default function ProductDetailPage() {
               {user ? (
                 <span>Only verified buyers with delivered orders can write a review.</span>
               ) : (
-                <Link to="/account" className="font-semibold text-[#111111] underline hover:text-[#A68758]">
+                <button
+                  type="button"
+                  onClick={() => openLoginModal?.('Sign in to review delivered purchases.')}
+                  className="font-semibold text-[#111111] underline hover:text-[#A68758]"
+                >
                   Sign in to review delivered purchases →
-                </Link>
+                </button>
               )}
             </div>
           )}
@@ -815,7 +869,7 @@ export default function ProductDetailPage() {
                   type="text"
                   value={reviewAuthor}
                   onChange={(e) => setReviewAuthor(e.target.value)}
-                  placeholder="e.g. Ananya S."
+                  placeholder="Your Name"
                   className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-[#D8D1C5] rounded-lg text-[#111111] focus:outline-none focus:border-[#111111]"
                 />
               </div>
@@ -990,10 +1044,19 @@ export default function ProductDetailPage() {
         <button
           type="button"
           disabled={!inStock}
-          onClick={() => addItem(product, quantity, selectedColor)}
-          className="flex-1 max-w-[200px] bg-[#111111] text-[#F8F6F0] active:scale-95 py-3 px-4 rounded text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-40"
+          onClick={handleAddToBag}
+          className="flex-1 max-w-[200px] h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#111111] text-[#F8F6F0] active:scale-95 px-4 rounded-lg text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-40"
         >
-          {inStock ? 'Add to Bag' : 'Out of Stock'}
+          <ShoppingBag className="w-4 h-4 shrink-0" />
+          <span>
+            {!inStock
+              ? 'Out of Stock'
+              : justAdded
+                ? 'Added ✓'
+                : cartQtyForProduct > 0
+                  ? `In Bag (${cartQtyForProduct})`
+                  : 'Add to Bag'}
+          </span>
         </button>
       </div>
 

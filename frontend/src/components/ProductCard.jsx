@@ -25,10 +25,9 @@ export default function ProductCard({ product }) {
   const token = useAuthStore((s) => s.token);
   const wishlist = useAuthStore((s) => s.wishlist || []);
   const toggleWishlist = useAuthStore((s) => s.toggleWishlist);
+  const openLoginModal = useAuthStore((s) => s.openLoginModal);
   const notifiedProductIds = useAuthStore((s) => s.notifiedProductIds || []);
   const markProductNotified = useAuthStore((s) => s.markProductNotified);
-  const [loginHint, setLoginHint] = useState(false);
-  const [notifyPrompt, setNotifyPrompt] = useState('');
   const [notifying, setNotifying] = useState(false);
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const isNotified = notifiedProductIds.includes(product.id);
@@ -53,8 +52,7 @@ export default function ProductCard({ product }) {
     const wasSaved = isSaved;
     toggleWishlist(product);
     if (!wasSaved && !user) {
-      setLoginHint(true);
-      setTimeout(() => setLoginHint(false), 4500);
+      openLoginModal?.('Sign in to save your wishlist across devices.');
     }
   };
 
@@ -72,15 +70,6 @@ export default function ProductCard({ product }) {
           }`}
         />
       </button>
-
-      {loginHint && (
-        <Link
-          to="/account?tab=wishlist"
-          className="absolute top-12 right-2.5 z-20 bg-[#111111] text-[#F8F6F0] text-[10px] font-semibold px-2.5 py-1.5 rounded-lg shadow-lg hover:bg-[#2A2825] transition-all"
-        >
-          Saved! Sign in to keep wishlist →
-        </Link>
-      )}
 
       <Link to={`/product/${product.slug}`} state={{ product, selectedColor: activeColor }} className="block">
         <div className="relative bg-[#F4F1EA] aspect-square flex flex-col items-center justify-center overflow-hidden">
@@ -158,15 +147,17 @@ export default function ProductCard({ product }) {
         </div>
       </Link>
 
-      <div className="p-3 sm:p-4 pt-1 sm:pt-2 flex items-center justify-between border-t border-[#F8F6F0] gap-1.5">
-        <div className="min-w-0">
-          <span className="text-sm sm:text-base font-bold text-[#111111]">₹{product.price}</span>
-          {product.regularPrice > product.price && (
-            <span className="text-[11px] sm:text-xs text-[#6B6560] line-through ml-1">
-              ₹{product.regularPrice}
-            </span>
-          )}
-        </div>
+      <div className={`p-3 sm:p-4 pt-1 sm:pt-2 flex items-center border-t border-[#F8F6F0] gap-1.5 ${inStock ? 'justify-between' : 'justify-end'}`}>
+        {inStock && (
+          <div className="min-w-0">
+            <span className="text-sm sm:text-base font-bold text-[#111111]">₹{product.price}</span>
+            {product.regularPrice > product.price && (
+              <span className="text-[11px] sm:text-xs text-[#6B6560] line-through ml-1">
+                ₹{product.regularPrice}
+              </span>
+            )}
+          </div>
+        )}
         {inStock && cartQty > 0 ? (
           <div className="inline-flex items-center border border-[#111111] rounded-lg bg-[#111111] text-[#F8F6F0] overflow-hidden h-7 sm:h-8 shrink-0">
             <button
@@ -204,8 +195,7 @@ export default function ProductCard({ product }) {
             disabled={notifying || isNotified}
             onClick={async () => {
               if (!user || !user.email) {
-                setNotifyPrompt('login');
-                setTimeout(() => setNotifyPrompt(''), 4000);
+                openLoginModal?.('Sign in to get restock alerts for this piece.');
                 return;
               }
               if (isNotified || notifying) return;
@@ -230,14 +220,6 @@ export default function ProductCard({ product }) {
           </button>
         )}
       </div>
-      {notifyPrompt === 'login' && (
-        <div className="px-3 sm:px-4 pb-2.5 flex items-center justify-between gap-2 text-[11px] text-[#6B6560]">
-          <span>Sign in to get restock alerts</span>
-          <Link to="/account" className="font-bold text-[#111111] underline hover:text-[#A68758] shrink-0">
-            Sign In →
-          </Link>
-        </div>
-      )}
     </article>
   );
 }

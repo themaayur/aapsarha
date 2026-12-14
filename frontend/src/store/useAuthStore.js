@@ -23,6 +23,11 @@ export const useAuthStore = create(
       orders: [],
       wishlist: [],
       notifiedProductIds: [],
+      loginModalOpen: false,
+      loginModalReason: '',
+
+      openLoginModal: (reason = '') => set({ loginModalOpen: true, loginModalReason: reason || '' }),
+      closeLoginModal: () => set({ loginModalOpen: false, loginModalReason: '' }),
 
       login: ({ fullName, phone, email, address, city, state, pincode, token }) => {
         const cleanPhone = String(phone || '').replace(/\D+/g, '').slice(-10);
@@ -131,7 +136,14 @@ export const useAuthStore = create(
     }),
     {
       name: 'aapsarha-auth-storage',
-      storage: createJSONStorage(getSafeStorage)
+      storage: createJSONStorage(getSafeStorage),
+      partialize: (state) => ({
+        user: state.user,
+        token: state.token,
+        orders: state.orders,
+        wishlist: state.wishlist,
+        notifiedProductIds: state.notifiedProductIds
+      })
     }
   )
 );

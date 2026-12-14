@@ -206,7 +206,7 @@ export default function AccountPage() {
                   required
                   value={loginForm.fullName}
                   onChange={(e) => setLoginForm({ ...loginForm, fullName: e.target.value })}
-                  placeholder="Aditi Kulkarni"
+                  placeholder="Full Name"
                   className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
                 />
               </label>
@@ -217,7 +217,7 @@ export default function AccountPage() {
                   required
                   value={loginForm.phone}
                   onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
-                  placeholder="9876543210"
+                  placeholder="10-digit mobile number"
                   className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
                 />
               </label>
@@ -252,7 +252,7 @@ export default function AccountPage() {
                   maxLength={6}
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))}
-                  placeholder="123456"
+                  placeholder="6-digit OTP"
                   className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg text-center text-base tracking-[0.35em] font-bold focus:outline-none focus:border-[#111111]"
                 />
               </label>
@@ -604,7 +604,7 @@ export default function AccountPage() {
               <input
                 value={profileForm.pincode}
                 onChange={(e) => setProfileForm({ ...profileForm, pincode: e.target.value })}
-                placeholder="412105"
+                placeholder="6-digit pincode"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
               />
             </label>
