@@ -321,8 +321,8 @@ assert_true(
     && count($GLOBALS['__mails']) === 1
     && $GLOBALS['__mails'][0][0] === 'events@aapsarha.com'
     && $GLOBALS['__mails'][0][0] !== 'admin@aapsarha.com'
-    && in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $GLOBALS['__mails'][0][3], true),
-    'saves event inquiry and notifies events@aapsarha.com with noreply From header'
+    && in_array('From: Aapsarha <support@aapsarha.com>', (array) $GLOBALS['__mails'][0][3], true),
+    'saves event inquiry and notifies events@aapsarha.com with support From header'
 );
 $evt_reply_res = aapsarha_rest_submit_event_inquiry(new WP_REST_Request([], [
     'organizerName' => 'Riya',
@@ -334,7 +334,7 @@ $evt_reply_mail = end($GLOBALS['__mails']);
 assert_true(
     $evt_reply_res->status === 201
     && $evt_reply_mail[0] === 'events@aapsarha.com'
-    && in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $evt_reply_mail[3], true)
+    && in_array('From: Aapsarha <support@aapsarha.com>', (array) $evt_reply_mail[3], true)
     && in_array('Reply-To: riya@example.com', (array) $evt_reply_mail[3], true),
     'includes Reply-To header matching valid contactEmail on event inquiry'
 );
@@ -737,7 +737,7 @@ $last_otp_mail = end($GLOBALS['__mails']);
 assert_true(
     strpos($last_otp_mail[1], 'is your Aapsarha verification code') !== false
     && strpos($last_otp_mail[2], 'Your Aapsarha verification code is') !== false
-    && strpos($last_otp_mail[2], 'Verification Code') !== false
+    && strpos($last_otp_mail[2], 'Tap and hold the code above to select and copy.') !== false
     && strpos($last_otp_mail[2], 'user-select:all') !== false
     && strpos($last_otp_mail[2], '<button') === false
     && strpos($last_otp_mail[2], 'onclick') === false
@@ -1117,30 +1117,36 @@ foreach ($all_12_htmls as $tpl_name => $tpl_html) {
 }
 
 assert_true(
-    strpos($t3_processing_html, 'Order #9201') !== false
+    strpos($t3_processing_html, '#9201') !== false
     && strpos($t3_processing_html, 'Bloom Charm Necklace') !== false
+    && strpos($t3_processing_html, 'Payment Received') !== false
+    && strpos($t3_processing_html, 'Total Paid') !== false
     && strpos($t3_processing_html, 'Happy Birthday!') !== false
     && strpos($t3_processing_html, 'Billing Address') !== false
     && strpos($t3_processing_html, 'Shipping Address') !== false
     && strpos($t3_processing_html, 'Koregaon Park') !== false
     && strpos($t3_processing_html, 'View Order') !== false
+    && strpos($t3_processing_html, '<th ') === false
     && strpos($t3_processing_html, '32x32') === false,
-    'Unified WC order details renders summary card, gift note, addresses, View Order CTA, and no 32x32 thumbnail'
+    'Unified WC order details renders 1:1 preview summary card, gift note, addresses, View Order CTA, and no table header or 32x32 thumbnail'
 );
 assert_true(
     stripos($t4_cod_hold_html, 'on-hold until we confirm') === false
-    && strpos($t4_cod_hold_html, 'Cash on Delivery order is confirmed') !== false
+    && strpos($t4_cod_hold_html, 'Cash on Delivery order') !== false
+    && strpos($t4_cod_hold_html, 'Total Due on Delivery') !== false
+    && strpos($t4_cod_hold_html, 'Want to switch to prepaid UPI or card before dispatch?') !== false
     && strpos($t4_cod_hold_html, 'Complete Payment Online') !== false
     && strpos($t4_cod_hold_html, 'View Order') !== false,
-    'COD on-hold email replaces confusing WC on-hold text and shows Complete Payment Online + View Order CTAs'
+    'COD on-hold email matches 1:1 preview with Total Due on Delivery, prepaid note, Complete Payment Online + View Order CTAs'
 );
-assert_true(strpos($t5_failed_html, 'Retry Payment') !== false && strpos($t5_failed_html, 'View Order') !== false, 'Failed order email shows Retry Payment + View Order CTAs');
-assert_true(strpos($t6_dispatched[2], 'Delhivery') !== false && strpos($t6_dispatched[2], 'DLV998877') !== false && strpos($t6_dispatched[2], 'Track Shipment') !== false, 'Dispatched email shows courier, AWB, and Track Shipment CTA');
-assert_true(strpos($t7_completed_html, 'Write a Review') !== false && strpos($t7_completed_html, 'View Order') !== false, 'Completed email shows Write a Review + View Order CTAs');
-assert_true(strpos($t8_cancelled_html, 'Shop Collection') !== false, 'Cancelled email shows Shop Collection CTA');
-assert_true(strpos($t9_refunded_html, 'View Order') !== false, 'Refunded email shows View Order CTA');
+assert_true(strpos($t5_failed_html, 'Payment Pending') !== false && strpos($t5_failed_html, 'Amount Due') !== false && strpos($t5_failed_html, 'Retry Payment') !== false && strpos($t5_failed_html, 'View Order') !== false, 'Failed order email matches 1:1 preview');
+assert_true(strpos($t6_dispatched[2], 'Delhivery') !== false && strpos($t6_dispatched[2], 'DLV998877') !== false && strpos($t6_dispatched[2], '#9207') !== false && strpos($t6_dispatched[2], 'Track Shipment') !== false, 'Dispatched email includes courier, AWB, order summary card, and Track Shipment CTA');
+assert_true(strpos($t7_completed_html, 'Delivered') !== false && strpos($t7_completed_html, 'Write a Review') !== false && strpos($t7_completed_html, 'View Order') !== false, 'Completed email matches 1:1 preview');
+assert_true(strpos($t8_cancelled_html, 'Order Cancelled') !== false && strpos($t8_cancelled_html, 'Shop Collection') !== false && strpos($t8_cancelled_html, 'View Order') !== false, 'Cancelled email matches 1:1 preview');
+assert_true(strpos($t9_refunded_html, 'Refund Update') !== false && strpos($t9_refunded_html, '5 to 7 business days') !== false && strpos($t9_refunded_html, 'Refunded Total') !== false && strpos($t9_refunded_html, 'View Order') !== false, 'Refunded email matches 1:1 preview');
 assert_true(strpos($t10_restock[2], 'Shop Now') !== false, 'Restock email shows Shop Now CTA');
-assert_true(strpos($t11_new_order_html, 'View Order in Admin') !== false && strpos($t11_new_order_html, 'Happy Birthday!') !== false, 'Admin New Order email shows View Order in Admin CTA and Gift Note');
-assert_true(strpos($t12_event[2], 'Reply to Organizer') !== false, 'Event inquiry email shows Reply to Organizer CTA');
+assert_true(strpos($t11_new_order_html, 'Admin Notification') !== false && strpos($t11_new_order_html, 'New order received') !== false && strpos($t11_new_order_html, 'View Order in Admin') !== false && strpos($t11_new_order_html, 'Happy Birthday!') !== false, 'Admin New Order email matches 1:1 preview');
+assert_true(strpos($t12_event[2], 'New event invitation') !== false && strpos($t12_event[2], 'Reply to Organizer') !== false, 'Event inquiry email matches 1:1 preview');
+assert_true(strpos($t1_otp[2], 'Tap and hold the code above to select and copy.') !== false, 'OTP email matches 1:1 preview copy');
 
 echo "ALL PHP PLUGIN TESTS PASSED\n";
