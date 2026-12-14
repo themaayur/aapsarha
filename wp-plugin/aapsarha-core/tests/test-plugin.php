@@ -163,7 +163,10 @@ function add_action($hook, $cb, $prio = 10) {
     if ($hook === 'rest_api_init' && $prio === 10) $cb();
 }
 function register_post_status($status, $args = []) { $GLOBALS['__post_statuses'][$status] = $args; }
-function remove_action($hook, $cb, $prio = 10) { return true; }
+function remove_action($hook, $cb, $prio = 10) {
+    $GLOBALS['__removed_actions'][] = [$hook, $cb, $prio];
+    return true;
+}
 function add_filter($hook, $cb, $prio = 10, $accepted_args = 1) { $GLOBALS['__filters'][$hook][] = $cb; }
 function is_user_logged_in() { return !empty($GLOBALS['__is_logged_in']); }
 function register_rest_route($ns, $route, $args) { $GLOBALS['__routes'][$ns . $route] = $args['callback']; }
@@ -360,7 +363,7 @@ $last_mail = end($GLOBALS['__mails']);
 preg_match('/(\d{6})/', $last_mail[1], $m);
 $otp_code = $m[1] ?? '';
 assert_true(strlen($otp_code) === 6, 'emails 6-digit OTP code');
-assert_true(in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with noreply From header');
+assert_true(in_array('From: Aapsarha <support@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with support@aapsarha.com From header');
 assert_true(in_array('Reply-To: Aapsarha Support <support@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with Reply-To header');
 assert_true(in_array('Content-Type: text/html; charset=UTF-8', (array) $last_mail[3], true), 'sends OTP email with UTF-8 HTML Content-Type header');
 
@@ -567,8 +570,8 @@ $wl_mail = end($GLOBALS['__mails']);
 assert_true(
     count($GLOBALS['__mails']) === $mails_before + 1
     && empty($GLOBALS['__options']['aapsarha_stock_waitlist']['6304'])
-    && in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $wl_mail[3], true),
-    'emails waitlisted subscribers on restock with noreply From header and clears queue'
+    && in_array('From: Aapsarha <support@aapsarha.com>', (array) $wl_mail[3], true),
+    'emails waitlisted subscribers on restock with support@aapsarha.com From header and clears queue'
 );
 
 // 13. Checkout Gift Note (sanitized, max 150 chars, saved to meta + order note + response)
@@ -733,13 +736,20 @@ assert_true(
 $last_otp_mail = end($GLOBALS['__mails']);
 assert_true(
     strpos($last_otp_mail[1], 'is your Aapsarha verification code') !== false
+    && strpos($last_otp_mail[2], 'Your Aapsarha verification code is') !== false
     && strpos($last_otp_mail[2], 'Verification Code') !== false
+    && strpos($last_otp_mail[2], 'user-select:all') !== false
+    && strpos($last_otp_mail[2], '<button') === false
+    && strpos($last_otp_mail[2], 'onclick') === false
     && strpos($last_otp_mail[2], 'logo-email.png') !== false
+    && strpos($last_otp_mail[2], 'light only') !== false
     && strpos($last_otp_mail[2], '#F8F6F0') !== false
-    && strpos($last_otp_mail[2], '#C5A87E') !== false
+    && strpos($last_otp_mail[2], '#B8925A') !== false
+    && strpos($last_otp_mail[2], '#E6DFD3') !== false
     && strpos($last_otp_mail[2], '—') === false
+    && strpos($last_otp_mail[2], '–') === false
     && in_array('Content-Type: text/html; charset=UTF-8', $last_otp_mail[3], true),
-    'OTP email uses branded HTML template with Verification Code, header logo, and no em-dashes'
+    'OTP email uses Option B light-only branded HTML template with tap-to-select code and no dashes'
 );
 
 $GLOBALS['__options']['aapsarha_stock_waitlist'] = [
@@ -777,8 +787,8 @@ foreach ($GLOBALS['__filters']['woocommerce_email_styles'] ?? [] as $cb) {
     $wc_css = $cb($wc_css, null);
 }
 assert_true(
-    strpos($wc_css, '#F8F6F0') !== false && strpos($wc_css, '#C5A87E') !== false,
-    'WooCommerce email styles filter applies Aapsarha palette'
+    strpos($wc_css, '#F8F6F0') !== false && strpos($wc_css, '#B8925A') !== false && strpos($wc_css, 'light only') !== false,
+    'WooCommerce email styles filter applies Option B light-only Aapsarha palette'
 );
 $wc_from = 'Aapsarha API';
 foreach ($GLOBALS['__filters']['woocommerce_email_from_name'] ?? [] as $cb) {
@@ -937,5 +947,200 @@ assert_true(
     && $GLOBALS['__last_saved_order']->shipping_addr['postcode'] === '411001',
     'sets separate shipping address when provided'
 );
+
+// 23. Option B Light-Locked Email UI across ALL 12 templates + unified WC order details
+if (!function_exists('admin_url')) {
+    function admin_url($path = '') {
+        return 'https://api.aapsarha.com/wp-admin/' . ltrim((string) $path, '/');
+    }
+}
+$GLOBALS['__removed_actions'] = [];
+$mock_mailer = new stdClass();
+aapsarha_wc_override_email_chrome($mock_mailer);
+$removed_hooks = array_map(function ($r) { return $r[0] . ':' . (is_array($r[1]) ? $r[1][1] : $r[1]); }, $GLOBALS['__removed_actions']);
+assert_true(
+    in_array('woocommerce_email_header:email_header', $removed_hooks, true)
+    && in_array('woocommerce_email_footer:email_footer', $removed_hooks, true)
+    && in_array('woocommerce_email_order_details:order_details', $removed_hooks, true)
+    && in_array('woocommerce_email_customer_details:customer_details', $removed_hooks, true),
+    'aapsarha_wc_override_email_chrome removes default WC header, footer, order_details, and customer_details'
+);
+
+$wc_from_addr = '';
+foreach ($GLOBALS['__filters']['woocommerce_email_from_address'] ?? [] as $cb) {
+    $wc_from_addr = $cb($wc_from_addr);
+}
+$wc_cust_headers = [];
+foreach ($GLOBALS['__filters']['woocommerce_email_headers'] ?? [] as $cb) {
+    $wc_cust_headers = $cb($wc_cust_headers, 'customer_processing_order', null);
+}
+assert_true(
+    $wc_from_addr === 'support@aapsarha.com'
+    && in_array('Reply-To: Aapsarha Support <support@aapsarha.com>', (array) $wc_cust_headers, true),
+    'unifies WooCommerce from address and Reply-To on support@aapsarha.com'
+);
+
+$render_wc_template = function ($email_id, $order, $heading, $intro_html, $sent_to_admin = false) {
+    $email_obj = (object) ['id' => $email_id, 'object' => $order];
+    ob_start();
+    aapsarha_wc_custom_email_header($heading, $email_obj);
+    echo $intro_html;
+    aapsarha_wc_custom_order_details($order, $sent_to_admin, false, $email_obj);
+    aapsarha_wc_custom_email_footer($email_obj);
+    return ob_get_clean();
+};
+
+$sample_order = new MockOrder();
+$sample_order->id = 9201;
+$sample_order->status = 'processing';
+$sample_order->payment_method = 'razorpay';
+$sample_order->payment_method_title = 'Razorpay (UPI / Cards / NetBanking)';
+$sample_order->billing = ['first_name' => 'Riya', 'last_name' => 'Sharma', 'address_1' => 'Baner Road', 'city' => 'Pune', 'state' => 'MH', 'postcode' => '411045', 'phone' => '9876543210'];
+$sample_order->shipping_addr = ['first_name' => 'Riya', 'last_name' => 'Sharma', 'address_1' => 'Koregaon Park', 'city' => 'Pune', 'state' => 'MH', 'postcode' => '411001', 'phone' => '9876543210'];
+$sample_order->items = [['p' => $GLOBALS['__products'][6322], 'q' => 1]];
+$sample_order->mock_items = $sample_order->items;
+$sample_order->meta['_aapsarha_gift_note'] = 'Happy Birthday!';
+
+$cod_on_hold_order = clone $sample_order;
+$cod_on_hold_order->id = 9202;
+$cod_on_hold_order->status = 'on-hold';
+$cod_on_hold_order->payment_method = 'cod';
+$cod_on_hold_order->payment_method_title = 'Cash on Delivery';
+
+$failed_order = clone $sample_order;
+$failed_order->id = 9203;
+$failed_order->status = 'failed';
+
+$completed_order = clone $sample_order;
+$completed_order->id = 9204;
+$completed_order->status = 'completed';
+
+$cancelled_order = clone $sample_order;
+$cancelled_order->id = 9205;
+$cancelled_order->status = 'cancelled';
+
+$refunded_order = clone $sample_order;
+$refunded_order->id = 9206;
+$refunded_order->status = 'refunded';
+
+// Render all 12 templates locally
+$GLOBALS['__mails'] = [];
+$GLOBALS['__transients'] = [];
+aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'fullName' => 'Riya Sharma',
+    'phone'    => '9876543299',
+    'email'    => 'riya.otp@example.com',
+]));
+$t1_otp = end($GLOBALS['__mails']);
+
+$t2_welcome_html = aapsarha_wrap_branded_email(
+    'Welcome to Aapsarha, Riya',
+    '<p style="margin:0 0 14px;color:#666666;">Hi Riya, your Aapsarha account is now ready.</p>' . aapsarha_email_btn('https://aapsarha.com/shop', 'Explore Collection', 'primary'),
+    'Welcome'
+);
+
+$t3_processing_html = $render_wc_template('customer_processing_order', $sample_order, 'Thank you for your order, Riya', '<p>Just to let you know — we have received your order #9201 from Aapsarha API.</p>');
+$t4_cod_hold_html = $render_wc_template('customer_on_hold_order', $cod_on_hold_order, 'Order on-hold', '<p>Thanks for your order. It’s on-hold until we confirm that payment has been received.</p>');
+$t5_failed_html = $render_wc_template('customer_failed_order', $failed_order, 'Payment did not go through, Riya', '<p>Your payment for order #9203 could not be completed.</p>');
+
+$GLOBALS['__mails'] = [];
+$disp_mail_order = clone $sample_order;
+$disp_mail_order->id = 9207;
+$disp_mail_order->status = 'dispatched';
+$disp_mail_order->meta['_aapsarha_courier_name'] = 'Delhivery';
+$disp_mail_order->meta['_aapsarha_awb_number'] = 'DLV998877';
+$disp_mail_order->billing['email'] = 'riya@example.com';
+// Add get_billing_email dynamically via anonymous subclass for dispatch test
+$disp_proxy = new class($disp_mail_order) extends MockOrder {
+    public function __construct($src) {
+        foreach (get_object_vars($src) as $k => $v) $this->$k = $v;
+    }
+    public function get_billing_email() { return 'riya@example.com'; }
+};
+aapsarha_send_order_dispatched_email(9207, $disp_proxy);
+$t6_dispatched = end($GLOBALS['__mails']);
+
+$t7_completed_html = $render_wc_template('customer_completed_order', $completed_order, 'Your order is delivered, Riya', '<p>We hope you love your Aapsarha pieces.</p>');
+$t8_cancelled_html = $render_wc_template('customer_cancelled_order', $cancelled_order, 'Order #9205 cancelled', '<p>Your order #9205 has been cancelled.</p>');
+$t9_refunded_html = $render_wc_template('customer_refunded_order', $refunded_order, 'Refund processed for #9206', '<p>Your refund will reflect in 5 to 7 business days.</p>');
+
+$GLOBALS['__options']['aapsarha_stock_waitlist'] = ['6322' => [['type' => 'email', 'contact' => 'riya@example.com']]];
+$GLOBALS['__mails'] = [];
+aapsarha_notify_stock_waitlist(6322, 'instock');
+$t10_restock = end($GLOBALS['__mails']);
+
+$t11_new_order_html = $render_wc_template('new_order', $sample_order, 'New Order #9201', '<p>You have received an order from Riya Sharma.</p>', true);
+
+$GLOBALS['__mails'] = [];
+aapsarha_rest_submit_event_inquiry(new WP_REST_Request([], [
+    'organizerName' => 'Riya Sharma',
+    'phone'         => '9876543210',
+    'venueCity'     => 'Baner, Pune',
+    'contactEmail'  => 'riya@example.com',
+]));
+$t12_event = end($GLOBALS['__mails']);
+
+$all_12_htmls = [
+    '1_otp'        => $t1_otp[2],
+    '2_welcome'    => $t2_welcome_html,
+    '3_processing' => $t3_processing_html,
+    '4_cod_hold'   => $t4_cod_hold_html,
+    '5_failed'     => $t5_failed_html,
+    '6_dispatched' => $t6_dispatched[2],
+    '7_completed'  => $t7_completed_html,
+    '8_cancelled'  => $t8_cancelled_html,
+    '9_refunded'   => $t9_refunded_html,
+    '10_restock'   => $t10_restock[2],
+    '11_new_order' => $t11_new_order_html,
+    '12_event'     => $t12_event[2],
+];
+
+foreach ($all_12_htmls as $tpl_name => $tpl_html) {
+    assert_true(
+        strpos($tpl_html, '<meta name="color-scheme" content="light only" />') !== false
+        && strpos($tpl_html, '<meta name="supported-color-schemes" content="light only" />') !== false
+        && strpos($tpl_html, 'color-scheme: light only') !== false
+        && strpos($tpl_html, 'fonts.googleapis.com/css2?family=Playfair+Display') !== false
+        && strpos($tpl_html, '#F8F6F0') !== false
+        && strpos($tpl_html, '#FFFFFF') !== false
+        && strpos($tpl_html, '#111111') !== false
+        && strpos($tpl_html, '#B8925A') !== false
+        && strpos($tpl_html, '#E6DFD3') !== false
+        && strpos($tpl_html, 'logo-email.png') !== false
+        && strpos($tpl_html, 'support@aapsarha.com') !== false
+        && strpos($tpl_html, 'aapsarha.com') !== false
+        && strpos($tpl_html, '—') === false
+        && strpos($tpl_html, '–') === false
+        && stripos($tpl_html, 'Aapsarha API') === false,
+        "Template {$tpl_name} passes Option B light-only, fonts, palette, logo, footer, and zero dashes/API name"
+    );
+}
+
+assert_true(
+    strpos($t3_processing_html, 'Order #9201') !== false
+    && strpos($t3_processing_html, 'Bloom Charm Necklace') !== false
+    && strpos($t3_processing_html, 'Happy Birthday!') !== false
+    && strpos($t3_processing_html, 'Billing Address') !== false
+    && strpos($t3_processing_html, 'Shipping Address') !== false
+    && strpos($t3_processing_html, 'Koregaon Park') !== false
+    && strpos($t3_processing_html, 'View Order') !== false
+    && strpos($t3_processing_html, '32x32') === false,
+    'Unified WC order details renders summary card, gift note, addresses, View Order CTA, and no 32x32 thumbnail'
+);
+assert_true(
+    stripos($t4_cod_hold_html, 'on-hold until we confirm') === false
+    && strpos($t4_cod_hold_html, 'Cash on Delivery order is confirmed') !== false
+    && strpos($t4_cod_hold_html, 'Complete Payment Online') !== false
+    && strpos($t4_cod_hold_html, 'View Order') !== false,
+    'COD on-hold email replaces confusing WC on-hold text and shows Complete Payment Online + View Order CTAs'
+);
+assert_true(strpos($t5_failed_html, 'Retry Payment') !== false && strpos($t5_failed_html, 'View Order') !== false, 'Failed order email shows Retry Payment + View Order CTAs');
+assert_true(strpos($t6_dispatched[2], 'Delhivery') !== false && strpos($t6_dispatched[2], 'DLV998877') !== false && strpos($t6_dispatched[2], 'Track Shipment') !== false, 'Dispatched email shows courier, AWB, and Track Shipment CTA');
+assert_true(strpos($t7_completed_html, 'Write a Review') !== false && strpos($t7_completed_html, 'View Order') !== false, 'Completed email shows Write a Review + View Order CTAs');
+assert_true(strpos($t8_cancelled_html, 'Shop Collection') !== false, 'Cancelled email shows Shop Collection CTA');
+assert_true(strpos($t9_refunded_html, 'View Order') !== false, 'Refunded email shows View Order CTA');
+assert_true(strpos($t10_restock[2], 'Shop Now') !== false, 'Restock email shows Shop Now CTA');
+assert_true(strpos($t11_new_order_html, 'View Order in Admin') !== false && strpos($t11_new_order_html, 'Happy Birthday!') !== false, 'Admin New Order email shows View Order in Admin CTA and Gift Note');
+assert_true(strpos($t12_event[2], 'Reply to Organizer') !== false, 'Event inquiry email shows Reply to Organizer CTA');
 
 echo "ALL PHP PLUGIN TESTS PASSED\n";

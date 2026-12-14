@@ -356,9 +356,12 @@ if (function_exists('add_filter')) {
     add_filter('woocommerce_email_styles', 'aapsarha_wc_email_styles', 20, 2);
     add_action('woocommerce_email', 'aapsarha_wc_override_email_chrome', 20);
     add_filter('woocommerce_email_from_name', 'aapsarha_wc_email_brand_replace', 20);
+    add_filter('woocommerce_email_from_address', 'aapsarha_wc_email_from_address', 20);
+    add_filter('woocommerce_email_headers', 'aapsarha_wc_email_reply_to_headers', 20, 3);
     add_filter('woocommerce_email_footer_text', 'aapsarha_wc_email_footer_text', 20);
     add_filter('woocommerce_email_format_string', 'aapsarha_wc_email_brand_replace', 20);
-    add_action('woocommerce_email_after_order_table', 'aapsarha_wc_email_order_extras', 15, 4);
+    add_filter('woocommerce_email_subject_customer_on_hold_order', 'aapsarha_wc_cod_on_hold_subject', 20, 2);
+    add_filter('woocommerce_email_heading_customer_on_hold_order', 'aapsarha_wc_cod_on_hold_heading', 20, 2);
     add_action('woocommerce_order_status_dispatched', 'aapsarha_send_order_dispatched_email', 20, 2);
 }
 
@@ -366,9 +369,53 @@ function aapsarha_wc_override_email_chrome($mailer) {
     if ($mailer && function_exists('remove_action') && function_exists('add_action')) {
         remove_action('woocommerce_email_header', [$mailer, 'email_header'], 10);
         remove_action('woocommerce_email_footer', [$mailer, 'email_footer'], 10);
+        remove_action('woocommerce_email_order_details', [$mailer, 'order_details'], 10);
+        remove_action('woocommerce_email_customer_details', [$mailer, 'customer_details'], 10);
         add_action('woocommerce_email_header', 'aapsarha_wc_custom_email_header', 10, 2);
         add_action('woocommerce_email_footer', 'aapsarha_wc_custom_email_footer', 10, 1);
+        add_action('woocommerce_email_order_details', 'aapsarha_wc_custom_order_details', 20, 4);
     }
+}
+
+function aapsarha_wc_email_from_address($from_email = '') {
+    return 'support@aapsarha.com';
+}
+
+function aapsarha_wc_email_reply_to_headers($headers, $email_id = '', $order = null) {
+    if (is_array($headers)) {
+        $has_reply = false;
+        foreach ($headers as $h) {
+            if (stripos((string) $h, 'Reply-To:') === 0) {
+                $has_reply = true;
+                break;
+            }
+        }
+        if (!$has_reply && $email_id !== 'new_order') {
+            $headers[] = 'Reply-To: Aapsarha Support <support@aapsarha.com>';
+        }
+        return $headers;
+    }
+    $header_str = (string) $headers;
+    if (stripos($header_str, 'Reply-To:') === false && $email_id !== 'new_order') {
+        $header_str .= "Reply-To: Aapsarha Support <support@aapsarha.com>\r\n";
+    }
+    return $header_str;
+}
+
+function aapsarha_wc_cod_on_hold_subject($subject, $order = null) {
+    if ($order && method_exists($order, 'get_payment_method') && strtolower((string) $order->get_payment_method()) === 'cod') {
+        $order_num = method_exists($order, 'get_order_number') ? (string) $order->get_order_number() : '';
+        return $order_num !== '' ? "Your Aapsarha Order #{$order_num} Is Confirmed" : 'Your Aapsarha Order Is Confirmed';
+    }
+    return aapsarha_wc_email_brand_replace($subject);
+}
+
+function aapsarha_wc_cod_on_hold_heading($heading, $order = null) {
+    if ($order && method_exists($order, 'get_payment_method') && strtolower((string) $order->get_payment_method()) === 'cod') {
+        $first = method_exists($order, 'get_billing_first_name') ? trim((string) $order->get_billing_first_name()) : '';
+        return $first !== '' ? "Thank you for your order, {$first}" : 'Thank you for your order';
+    }
+    return aapsarha_wc_email_brand_replace($heading);
 }
 
 function aapsarha_register_dispatched_order_status($statuses) {
@@ -415,36 +462,53 @@ function aapsarha_email_btn($url, $label, $variant = 'primary') {
     return '<a class="aapsarha-btn aapsarha-btn-' . esc_attr($variant) . '" href="' . $safe_url . '" style="' . $style . '">' . $safe_label . '</a>';
 }
 
+function aapsarha_email_head_tags($extra_css = '') {
+    return '<meta charset="UTF-8" />'
+        . '<meta name="viewport" content="width=device-width,initial-scale=1.0" />'
+        . '<meta name="color-scheme" content="light only" />'
+        . '<meta name="supported-color-schemes" content="light only" />'
+        . '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />'
+        . '<style>'
+        . ':root { color-scheme: light only; supported-color-schemes: light only; }'
+        . 'body { margin: 0; padding: 0; background-color: #F8F6F0; color: #111111; }'
+        . '@media only screen and (max-width:480px){.aap-pad{padding:16px 14px !important;}.aap-h1{font-size:19px !important;}.aap-addr-col{display:block !important;width:100% !important;padding:0 0 12px 0 !important;}}'
+        . $extra_css
+        . '</style>';
+}
+
+function aapsarha_email_footer_html($front) {
+    return '<tr><td style="padding:14px 18px;background-color:#F8F6F0;border-top:1px solid #E6DFD3;text-align:center;font-size:11px;color:#666666;">'
+        . '<a href="mailto:support@aapsarha.com" style="color:#111111;text-decoration:none;font-weight:600;">support@aapsarha.com</a> &middot; <a href="' . esc_attr($front) . '" style="color:#111111;text-decoration:none;font-weight:600;">aapsarha.com</a>'
+        . '</td></tr>';
+}
+
 function aapsarha_wrap_branded_email($heading, $body_html, $kicker = '') {
     $safe_heading = esc_html(aapsarha_wc_email_brand_replace((string) $heading));
+    $clean_kicker = aapsarha_wc_email_brand_replace((string) $kicker);
+    $clean_body = aapsarha_wc_email_brand_replace((string) $body_html);
     $front = aapsarha_storefront_base_url();
     $logo_url = function_exists('esc_url') ? esc_url($front . '/brand/logo-email.png') : esc_attr($front . '/brand/logo-email.png');
-    $kicker_html = $kicker !== ''
-        ? '<p style="margin:0 0 4px;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#A68758;">' . esc_html($kicker) . '</p>'
+    $kicker_html = $clean_kicker !== ''
+        ? '<p style="margin:0 0 4px;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#B8925A;">' . esc_html($clean_kicker) . '</p>'
         : '';
 
     return '<!DOCTYPE html>'
-        . '<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" />'
-        . '<meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" />'
-        . '<style>'
-        . '@media only screen and (max-width:480px){.aap-pad{padding:16px 14px !important;}.aap-h1{font-size:19px !important;}}'
-        . '</style></head>'
-        . '<body style="margin:0;padding:0;background-color:transparent;color:#111111;font-family:\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
-        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8F6F0;padding:16px 10px;">'
+        . '<html lang="en"><head>'
+        . aapsarha_email_head_tags()
+        . '</head>'
+        . '<body style="margin:0;padding:0;background-color:#F8F6F0;color:#111111;font-family:\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8F6F0;padding:18px 10px;">'
         . '<tr><td align="center">'
-        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E8E3D8;border-radius:12px;overflow:hidden;">'
-        . '<tr><td style="padding:16px 18px 12px;border-bottom:2px solid #C5A87E;text-align:center;background-color:#FFFFFF;">'
-        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:30px;width:auto;display:inline-block;border:0;border-radius:6px;background-color:#FFFFFF;" />'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E6DFD3;border-radius:12px;overflow:hidden;">'
+        . '<tr><td style="padding:18px 20px 14px;border-bottom:2px solid #B8925A;text-align:center;background-color:#FFFFFF;">'
+        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:30px;width:auto;display:inline-block;border:0;background-color:#FFFFFF;" />'
         . '</td></tr>'
-        . '<tr><td class="aap-pad" style="padding:20px 18px;color:#111111;font-size:13px;line-height:1.55;">'
+        . '<tr><td class="aap-pad" style="padding:22px 20px;background-color:#FFFFFF;color:#111111;font-size:13px;line-height:1.55;">'
         . $kicker_html
-        . '<h1 class="aap-h1" style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,\'Times New Roman\',serif;font-size:20px;font-weight:500;line-height:1.25;color:#111111;">' . $safe_heading . '</h1>'
-        . $body_html
+        . '<h1 class="aap-h1" style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,serif;font-size:20px;font-weight:500;line-height:1.25;color:#111111;">' . $safe_heading . '</h1>'
+        . $clean_body
         . '</td></tr>'
-        . '<tr><td style="padding:14px 18px;background-color:#F8F6F0;border-top:1px solid #E8E3D8;text-align:center;font-size:11px;color:#6B6560;">'
-        . '<div style="margin-bottom:6px;">Aapsarha &middot; Everyday Premium Jewelry</div>'
-        . '<div>Questions? <a href="mailto:support@aapsarha.com" style="color:#111111;text-decoration:none;font-weight:600;">support@aapsarha.com</a> &middot; <a href="' . esc_attr($front) . '" style="color:#111111;text-decoration:none;font-weight:600;">aapsarha.com</a></div>'
-        . '</td></tr>'
+        . aapsarha_email_footer_html($front)
         . '</table>'
         . '</td></tr></table>'
         . '</body></html>';
@@ -452,41 +516,82 @@ function aapsarha_wrap_branded_email($heading, $body_html, $kicker = '') {
 
 function aapsarha_wc_email_styles($css, $email = null) {
     $custom = "\n"
-        . "body, #wrapper { background-color: #F8F6F0 !important; color: #111111 !important; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; padding: 16px 10px !important; }\n"
-        . "#template_container { max-width: 540px !important; background-color: #FFFFFF !important; border: 1px solid #E8E3D8 !important; border-radius: 12px !important; box-shadow: none !important; overflow: hidden !important; }\n"
-        . "#template_header { border-bottom: 2px solid #C5A87E !important; }\n"
+        . ":root { color-scheme: light only; supported-color-schemes: light only; }\n"
+        . "body, #wrapper { background-color: #F8F6F0 !important; color: #111111 !important; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important; padding: 18px 10px !important; }\n"
+        . "#template_container { max-width: 540px !important; background-color: #FFFFFF !important; border: 1px solid #E6DFD3 !important; border-radius: 12px !important; box-shadow: none !important; overflow: hidden !important; }\n"
+        . "#template_header { border-bottom: 2px solid #B8925A !important; background-color: #FFFFFF !important; }\n"
         . "#body_content { background-color: #FFFFFF !important; color: #111111 !important; }\n"
-        . "#body_content_inner { color: #111111 !important; font-size: 13px !important; line-height: 1.55 !important; padding: 18px 16px !important; }\n"
-        . "#body_content h2, #body_content h3 { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important; color: #111111 !important; font-size: 16px !important; }\n"
+        . "#body_content_inner { color: #111111 !important; font-size: 13px !important; line-height: 1.55 !important; padding: 0 !important; }\n"
+        . "#body_content h2, #body_content h3 { font-family: 'Playfair Display', Georgia, serif !important; color: #111111 !important; font-size: 16px !important; }\n"
         . "#body_content_inner a.aapsarha-btn-primary { background-color: #111111 !important; color: #F8F6F0 !important; }\n"
         . "#body_content_inner a.aapsarha-btn-secondary { background-color: #FFFFFF !important; color: #111111 !important; border: 1px solid #111111 !important; }\n";
     return (string) $css . $custom;
 }
 
 function aapsarha_wc_custom_email_header($email_heading, $email = null) {
-    $clean_heading = esc_html(aapsarha_wc_email_brand_replace((string) $email_heading));
+    $heading_str = (string) $email_heading;
+    if ($email && is_object($email) && isset($email->id) && $email->id === 'customer_on_hold_order' && isset($email->object)) {
+        $heading_str = aapsarha_wc_cod_on_hold_heading($heading_str, $email->object);
+    }
+    $clean_heading = esc_html(aapsarha_wc_email_brand_replace($heading_str));
     $front = aapsarha_storefront_base_url();
     $logo_url = function_exists('esc_url') ? esc_url($front . '/brand/logo-email.png') : esc_attr($front . '/brand/logo-email.png');
-    echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></head>'
-        . '<body style="margin:0;padding:0;background-color:transparent;">'
-        . '<div id="wrapper" style="background-color:#F8F6F0;padding:16px 10px;">'
+
+    echo '<!DOCTYPE html><html lang="en"><head>'
+        . aapsarha_email_head_tags()
+        . '</head>'
+        . '<body style="margin:0;padding:0;background-color:#F8F6F0;color:#111111;font-family:\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;">'
+        . '<div id="wrapper" style="background-color:#F8F6F0;padding:18px 10px;">'
         . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">'
-        . '<table id="template_container" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E8E3D8;border-radius:12px;overflow:hidden;">'
-        . '<tr><td style="padding:16px 18px 12px;border-bottom:2px solid #C5A87E;text-align:center;background-color:#FFFFFF;">'
-        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:30px;width:auto;display:inline-block;border:0;border-radius:6px;background-color:#FFFFFF;" />'
+        . '<table id="template_container" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E6DFD3;border-radius:12px;overflow:hidden;">'
+        . '<tr><td style="padding:18px 20px 14px;border-bottom:2px solid #B8925A;text-align:center;background-color:#FFFFFF;">'
+        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:30px;width:auto;display:inline-block;border:0;background-color:#FFFFFF;" />'
         . '</td></tr>'
-        . '<tr><td id="body_content" style="padding:18px 16px;background-color:#FFFFFF;">'
-        . '<h1 style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,\'Times New Roman\',serif;font-size:20px;font-weight:500;line-height:1.25;color:#111111;">' . $clean_heading . '</h1>'
+        . '<tr><td id="body_content" class="aap-pad" style="padding:22px 20px;background-color:#FFFFFF;color:#111111;">'
+        . '<h1 class="aap-h1" style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,serif;font-size:20px;font-weight:500;line-height:1.25;color:#111111;">' . $clean_heading . '</h1>'
         . '<div id="body_content_inner" style="color:#111111;font-size:13px;line-height:1.55;">';
+
+    $GLOBALS['__aapsarha_wc_email_context_active'] = true;
+    $GLOBALS['__aapsarha_wc_email_context'] = $email;
+    ob_start();
+}
+
+function aapsarha_wc_clean_wc_body_html($html, $email = null) {
+    $clean = aapsarha_wc_email_brand_replace((string) $html);
+    $is_cod_on_hold = false;
+    if ($email && is_object($email) && isset($email->id) && $email->id === 'customer_on_hold_order' && isset($email->object)) {
+        $ord = $email->object;
+        if (method_exists($ord, 'get_payment_method') && strtolower((string) $ord->get_payment_method()) === 'cod') {
+            $is_cod_on_hold = true;
+        }
+    }
+    if ($is_cod_on_hold || stripos($clean, 'on-hold until we confirm') !== false) {
+        $clean = preg_replace(
+            '/<p[^>]*>[^<]*on-hold until we confirm[^<]*<\/p>/i',
+            '<p style="margin:0 0 14px;color:#666666;">Your Cash on Delivery order is confirmed and being prepared for dispatch.</p>',
+            $clean
+        );
+        $clean = preg_replace(
+            '/[^.\n]*on-hold until we confirm[^.\n]*\.?/i',
+            'Your Cash on Delivery order is confirmed and being prepared for dispatch.',
+            $clean
+        );
+    }
+    return $clean;
 }
 
 function aapsarha_wc_custom_email_footer($email = null) {
+    if (!empty($GLOBALS['__aapsarha_wc_email_context_active'])) {
+        $inner = ob_get_clean();
+        $ctx_email = $email ?: ($GLOBALS['__aapsarha_wc_email_context'] ?? null);
+        $GLOBALS['__aapsarha_wc_email_context_active'] = false;
+        $GLOBALS['__aapsarha_wc_email_context'] = null;
+        echo aapsarha_wc_clean_wc_body_html($inner, $ctx_email);
+    }
     $front = aapsarha_storefront_base_url();
     echo '</div></td></tr>'
-        . '<tr><td style="padding:14px 18px;background-color:#F8F6F0;border-top:1px solid #E8E3D8;text-align:center;font-size:11px;color:#6B6560;">'
-        . '<div style="margin-bottom:6px;">Aapsarha &middot; Everyday Premium Jewelry</div>'
-        . '<div>Questions? <a href="mailto:support@aapsarha.com" style="color:#111111;text-decoration:none;font-weight:600;">support@aapsarha.com</a> &middot; <a href="' . esc_attr($front) . '" style="color:#111111;text-decoration:none;font-weight:600;">aapsarha.com</a></div>'
-        . '</td></tr></table></td></tr></table></div></body></html>';
+        . aapsarha_email_footer_html($front)
+        . '</table></td></tr></table></div></body></html>';
 }
 
 function aapsarha_wc_email_header($email_heading, $email = null) {
@@ -502,67 +607,241 @@ function aapsarha_wc_email_footer_text($footer_text) {
     return $clean !== '' ? $clean : 'Aapsarha';
 }
 
-function aapsarha_wc_email_order_extras($order, $sent_to_admin = false, $plain_text = false, $email = null) {
-    if (!$order || !method_exists($order, 'get_id') || $plain_text) {
+function aapsarha_format_email_inr($amount) {
+    $val = (float) $amount;
+    $formatted = (abs($val - round($val)) < 0.005) ? number_format($val, 0) : number_format($val, 2);
+    return '&#8377;' . $formatted;
+}
+
+function aapsarha_format_order_address_fallback($addr) {
+    if (!is_array($addr) || empty($addr)) {
+        return '';
+    }
+    $name = trim(($addr['first_name'] ?? '') . ' ' . ($addr['last_name'] ?? ''));
+    $lines = array_filter([
+        $name,
+        $addr['address_1'] ?? '',
+        trim(($addr['city'] ?? '') . (($addr['state'] ?? '') !== '' ? ', ' . $addr['state'] : '') . (($addr['postcode'] ?? '') !== '' ? ' ' . $addr['postcode'] : '')),
+        !empty($addr['phone']) ? 'Phone: ' . $addr['phone'] : '',
+    ]);
+    return implode('<br />', array_map('esc_html', $lines));
+}
+
+function aapsarha_wc_custom_order_details($order, $sent_to_admin = false, $plain_text = false, $email = null) {
+    if (!$order || !method_exists($order, 'get_id')) {
         return;
     }
+    if ($plain_text) {
+        return;
+    }
+
     $front = aapsarha_storefront_base_url();
     $order_num = (string) $order->get_order_number();
     $order_key = method_exists($order, 'get_order_key') ? (string) $order->get_order_key() : '';
     $track_url = $front . '/track-order?orderId=' . rawurlencode($order_num) . ($order_key ? '&orderKey=' . rawurlencode($order_key) : '');
     $gift_note = method_exists($order, 'get_meta') ? trim((string) $order->get_meta('_aapsarha_gift_note')) : '';
 
-    if ($gift_note !== '') {
-        echo '<div style="margin:16px 0;padding:14px 16px;background-color:#FAF8F5;border:1px solid #E8E3D8;border-radius:10px;">'
-            . '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#A68758;margin-bottom:4px;">Gift Note</div>'
-            . '<div style="font-size:13px;color:#111111;">' . esc_html($gift_note) . '</div>'
-            . '</div>';
+    $date_str = '';
+    if (method_exists($order, 'get_date_created')) {
+        $dt = $order->get_date_created();
+        if ($dt && method_exists($dt, 'date_i18n')) {
+            $date_str = $dt->date_i18n('d M Y');
+        } elseif ($dt instanceof DateTimeInterface) {
+            $date_str = $dt->format('d M Y');
+        }
     }
+    if ($date_str === '') {
+        $date_str = gmdate('d M Y');
+    }
+
+    $payment_title = '';
+    if (method_exists($order, 'get_payment_method_title')) {
+        $payment_title = trim((string) $order->get_payment_method_title());
+    }
+    if ($payment_title === '' && method_exists($order, 'get_payment_method')) {
+        $pm = strtolower((string) $order->get_payment_method());
+        $payment_title = $pm === 'cod' ? 'Cash on Delivery' : ($pm !== '' ? ucfirst($pm) : 'Online Payment');
+    }
+
+    $items_rows = '';
+    $computed_sub = 0.0;
+    foreach ((array) $order->get_items() as $item) {
+        $name = '';
+        $qty = 1;
+        $line_total = 0.0;
+        $meta_parts = [];
+
+        if (is_object($item) && method_exists($item, 'get_name')) {
+            $name = (string) $item->get_name();
+            $qty = method_exists($item, 'get_quantity') ? max(1, (int) $item->get_quantity()) : 1;
+            $line_total = method_exists($item, 'get_total') ? (float) $item->get_total() : 0.0;
+            if (method_exists($item, 'get_product')) {
+                $prod = $item->get_product();
+                if ($prod && method_exists($prod, 'get_sku') && $prod->get_sku()) {
+                    $meta_parts[] = 'SKU: ' . $prod->get_sku();
+                }
+            }
+            if (method_exists($item, 'get_formatted_meta_data')) {
+                foreach ((array) $item->get_formatted_meta_data('_', true) as $m) {
+                    $label = wp_strip_all_tags((string) ($m->display_key ?? ''));
+                    $val = wp_strip_all_tags((string) ($m->display_value ?? ''));
+                    if ($label !== '' && $val !== '') {
+                        $meta_parts[] = $label . ': ' . $val;
+                    }
+                }
+            }
+        } elseif (is_array($item) && isset($item['p'])) {
+            $p = $item['p'];
+            $qty = max(1, (int) ($item['q'] ?? 1));
+            $name = method_exists($p, 'get_name') ? (string) $p->get_name() : 'Jewelry Piece';
+            $line_total = (method_exists($p, 'get_price') ? (float) $p->get_price() : 0.0) * $qty;
+            if (method_exists($p, 'get_sku') && $p->get_sku()) {
+                $meta_parts[] = 'SKU: ' . $p->get_sku();
+            }
+        }
+
+        if ($name === '') {
+            continue;
+        }
+        $computed_sub += $line_total;
+        $meta_html = !empty($meta_parts)
+            ? '<div style="font-size:11px;color:#666666;margin-top:2px;">' . esc_html(implode(' · ', $meta_parts)) . '</div>'
+            : '';
+
+        $items_rows .= '<tr>'
+            . '<td style="padding:10px 8px 10px 0;border-bottom:1px solid #E6DFD3;vertical-align:top;color:#111111;">'
+            . '<div style="font-weight:600;font-size:13px;color:#111111;">' . esc_html($name) . '</div>'
+            . $meta_html
+            . '</td>'
+            . '<td style="padding:10px 8px;border-bottom:1px solid #E6DFD3;vertical-align:top;text-align:center;font-size:13px;color:#666666;white-space:nowrap;">' . (int) $qty . '</td>'
+            . '<td style="padding:10px 0 10px 8px;border-bottom:1px solid #E6DFD3;vertical-align:top;text-align:right;font-size:13px;font-weight:600;color:#111111;white-space:nowrap;">' . aapsarha_format_email_inr($line_total) . '</td>'
+            . '</tr>';
+    }
+
+    $subtotal = method_exists($order, 'get_subtotal') ? (float) $order->get_subtotal() : $computed_sub;
+    $discount = method_exists($order, 'get_total_discount') ? (float) $order->get_total_discount() : (float) ($order->discount ?? 0);
+    $shipping = method_exists($order, 'get_shipping_total') ? (float) $order->get_shipping_total() : (float) ($order->shipping ?? 0);
+    $total = method_exists($order, 'get_total') ? (float) $order->get_total() : max(0.0, $subtotal - $discount + $shipping);
+
+    $totals_rows = '<tr>'
+        . '<td style="padding:5px 0;color:#666666;font-size:12px;">Subtotal</td>'
+        . '<td style="padding:5px 0;text-align:right;color:#111111;font-size:12px;">' . aapsarha_format_email_inr($subtotal) . '</td>'
+        . '</tr>';
+    if ($discount > 0) {
+        $totals_rows .= '<tr>'
+            . '<td style="padding:5px 0;color:#666666;font-size:12px;">Discount</td>'
+            . '<td style="padding:5px 0;text-align:right;color:#B8925A;font-size:12px;">-' . aapsarha_format_email_inr($discount) . '</td>'
+            . '</tr>';
+    }
+    $totals_rows .= '<tr>'
+        . '<td style="padding:5px 0;color:#666666;font-size:12px;">Shipping</td>'
+        . '<td style="padding:5px 0;text-align:right;color:#111111;font-size:12px;">' . ($shipping > 0 ? aapsarha_format_email_inr($shipping) : 'Free') . '</td>'
+        . '</tr>'
+        . '<tr>'
+        . '<td style="padding:9px 0 0;border-top:1px solid #E6DFD3;font-weight:700;color:#111111;font-size:14px;">Total</td>'
+        . '<td style="padding:9px 0 0;border-top:1px solid #E6DFD3;text-align:right;font-weight:700;color:#111111;font-size:14px;">' . aapsarha_format_email_inr($total) . '</td>'
+        . '</tr>';
+
+    echo '<div style="margin:14px 0 14px;padding:14px 16px;background-color:#F8F6F0;border:1px solid #E6DFD3;border-radius:10px;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:10px;">'
+        . '<tr>'
+        . '<td style="font-size:11px;color:#666666;padding-bottom:6px;border-bottom:1px solid #E6DFD3;"><strong style="color:#111111;">Order #' . esc_html($order_num) . '</strong> &middot; ' . esc_html($date_str) . '</td>'
+        . '<td style="font-size:11px;color:#666666;text-align:right;padding-bottom:6px;border-bottom:1px solid #E6DFD3;">' . esc_html($payment_title) . '</td>'
+        . '</tr>'
+        . '</table>'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">'
+        . '<thead><tr>'
+        . '<th align="left" style="padding:0 8px 6px 0;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#B8925A;border-bottom:1px solid #E6DFD3;">Item</th>'
+        . '<th align="center" style="padding:0 8px 6px;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#B8925A;border-bottom:1px solid #E6DFD3;">Qty</th>'
+        . '<th align="right" style="padding:0 0 6px 8px;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#B8925A;border-bottom:1px solid #E6DFD3;">Total</th>'
+        . '</tr></thead>'
+        . '<tbody>' . $items_rows . '</tbody>'
+        . '</table>'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:10px;">'
+        . $totals_rows
+        . '</table>'
+        . '</div>';
 
     if ($sent_to_admin) {
         $admin_url = function_exists('admin_url') ? admin_url('post.php?post=' . $order->get_id() . '&action=edit') : '';
         if ($admin_url) {
-            echo '<div style="margin-top:16px;">' . aapsarha_email_btn($admin_url, 'View Order in Admin', 'primary') . '</div>';
+            echo '<div style="margin:0 0 18px;">' . aapsarha_email_btn($admin_url, 'View Order in Admin', 'primary') . '</div>';
         }
-        return;
-    }
+    } else {
+        $status = strtolower((string) $order->get_status());
+        if (strpos($status, 'wc-') === 0) {
+            $status = substr($status, 3);
+        }
+        $tracking = aapsarha_get_order_tracking($order);
 
-    $status = strtolower((string) $order->get_status());
-    if (strpos($status, 'wc-') === 0) {
-        $status = substr($status, 3);
-    }
-    $tracking = aapsarha_get_order_tracking($order);
-
-    echo '<div style="margin-top:18px;">';
-    if (aapsarha_can_pay_order_online($order)) {
-        echo aapsarha_email_btn($front . '/account?tab=orders', 'Complete Payment Online', 'primary');
-        echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
-    } elseif ($status === 'failed') {
-        echo aapsarha_email_btn($front . '/account?tab=orders', 'Retry Payment', 'primary');
-        echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
-    } elseif ($status === 'dispatched') {
-        $ship_url = !empty($tracking['trackingUrl']) ? $tracking['trackingUrl'] : $track_url;
-        echo aapsarha_email_btn($ship_url, 'Track Shipment', 'primary');
-        echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
-    } elseif ($status === 'completed') {
-        $review_url = $front . '/shop';
-        foreach ((array) $order->get_items() as $item) {
-            if (method_exists($item, 'get_product_id') && function_exists('wc_get_product')) {
-                $p = wc_get_product($item->get_product_id());
-                if ($p && $p->get_slug()) {
-                    $review_url = $front . '/product/' . $p->get_slug();
-                    break;
+        echo '<div style="margin:0 0 18px;">';
+        if (aapsarha_can_pay_order_online($order)) {
+            echo aapsarha_email_btn($front . '/account?tab=orders', 'Complete Payment Online', 'primary');
+            echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
+        } elseif ($status === 'failed') {
+            echo aapsarha_email_btn($front . '/account?tab=orders', 'Retry Payment', 'primary');
+            echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
+        } elseif ($status === 'dispatched') {
+            $ship_url = !empty($tracking['trackingUrl']) ? $tracking['trackingUrl'] : $track_url;
+            echo aapsarha_email_btn($ship_url, 'Track Shipment', 'primary');
+            echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
+        } elseif ($status === 'completed') {
+            $review_url = $front . '/shop';
+            foreach ((array) $order->get_items() as $item) {
+                if (is_object($item) && method_exists($item, 'get_product_id') && function_exists('wc_get_product')) {
+                    $p = wc_get_product($item->get_product_id());
+                    if ($p && $p->get_slug()) {
+                        $review_url = $front . '/product/' . $p->get_slug();
+                        break;
+                    }
                 }
             }
+            echo aapsarha_email_btn($review_url, 'Write a Review', 'primary');
+            echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
+        } elseif ($status === 'cancelled') {
+            echo aapsarha_email_btn($front . '/shop', 'Shop Collection', 'primary');
+        } else {
+            echo aapsarha_email_btn($track_url, 'View Order', 'primary');
         }
-        echo aapsarha_email_btn($review_url, 'Write a Review', 'primary');
-        echo aapsarha_email_btn($track_url, 'View Order', 'secondary');
-    } elseif ($status === 'cancelled') {
-        echo aapsarha_email_btn($front . '/shop', 'Shop Collection', 'primary');
-    } else {
-        echo aapsarha_email_btn($track_url, 'View Order', 'primary');
+        echo '</div>';
     }
-    echo '</div>';
+
+    if ($gift_note !== '') {
+        echo '<div style="margin:0 0 16px;padding:12px 14px;background-color:#F8F6F0;border:1px solid #B8925A;border-radius:10px;">'
+            . '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#B8925A;margin-bottom:4px;">Gift Note</div>'
+            . '<div style="font-size:13px;color:#111111;">' . esc_html($gift_note) . '</div>'
+            . '</div>';
+    }
+
+    $billing_html = method_exists($order, 'get_formatted_billing_address')
+        ? (string) $order->get_formatted_billing_address()
+        : aapsarha_format_order_address_fallback($order->billing ?? []);
+    $shipping_html = method_exists($order, 'get_formatted_shipping_address')
+        ? (string) $order->get_formatted_shipping_address()
+        : aapsarha_format_order_address_fallback($order->shipping_addr ?? []);
+    if ($shipping_html === '') {
+        $shipping_html = $billing_html;
+    }
+
+    if ($billing_html !== '' || $shipping_html !== '') {
+        echo '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0;"><tr>'
+            . '<td class="aap-addr-col" width="50%" style="vertical-align:top;padding-right:8px;">'
+            . '<div style="padding:12px 14px;background-color:#FFFFFF;border:1px solid #E6DFD3;border-radius:10px;">'
+            . '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#B8925A;margin-bottom:6px;">Billing Address</div>'
+            . '<div style="font-size:12px;line-height:1.5;color:#111111;">' . $billing_html . '</div>'
+            . '</div></td>'
+            . '<td class="aap-addr-col" width="50%" style="vertical-align:top;padding-left:8px;">'
+            . '<div style="padding:12px 14px;background-color:#FFFFFF;border:1px solid #E6DFD3;border-radius:10px;">'
+            . '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#B8925A;margin-bottom:6px;">Shipping Address</div>'
+            . '<div style="font-size:12px;line-height:1.5;color:#111111;">' . $shipping_html . '</div>'
+            . '</div></td>'
+            . '</tr></table>';
+    }
+}
+
+function aapsarha_wc_email_order_extras($order, $sent_to_admin = false, $plain_text = false, $email = null) {
+    // Unified order details, gift note, and CTAs are rendered by aapsarha_wc_custom_order_details.
+    return;
 }
 
 function aapsarha_send_order_dispatched_email($order_id, $order = null) {
@@ -590,17 +869,17 @@ function aapsarha_send_order_dispatched_email($order_id, $order = null) {
 
     $details = '';
     if (!empty($tracking['courierName']) || !empty($tracking['awbNumber'])) {
-        $details .= '<div style="margin:14px 0;padding:14px 16px;background-color:#FAF8F5;border:1px solid #E8E3D8;border-radius:10px;">';
+        $details .= '<div style="margin:14px 0;padding:14px 16px;background-color:#F8F6F0;border:1px solid #E6DFD3;border-radius:10px;">';
         if (!empty($tracking['courierName'])) {
-            $details .= '<div style="font-size:13px;margin-bottom:6px;">Courier: <strong>' . esc_html($tracking['courierName']) . '</strong></div>';
+            $details .= '<div style="font-size:13px;margin-bottom:6px;color:#111111;">Courier: <strong>' . esc_html($tracking['courierName']) . '</strong></div>';
         }
         if (!empty($tracking['awbNumber'])) {
-            $details .= '<div style="font-size:13px;">AWB Number: <strong>' . esc_html($tracking['awbNumber']) . '</strong></div>';
+            $details .= '<div style="font-size:13px;color:#111111;">AWB Number: <strong>' . esc_html($tracking['awbNumber']) . '</strong></div>';
         }
         $details .= '</div>';
     }
 
-    $body_html = '<p style="margin:0 0 14px;color:#6B6560;">Hi ' . esc_html($greet_name) . ', good news. Order <strong>#' . esc_html($order_num) . '</strong> has been handed over to our courier partner.</p>'
+    $body_html = '<p style="margin:0 0 14px;color:#666666;">Hi ' . esc_html($greet_name) . ', good news. Order <strong>#' . esc_html($order_num) . '</strong> has been handed over to our courier partner.</p>'
         . $details
         . '<div style="margin-top:18px;">'
         . aapsarha_email_btn($ship_url, 'Track Shipment', 'primary')
@@ -613,7 +892,7 @@ function aapsarha_send_order_dispatched_email($order_id, $order = null) {
         aapsarha_wrap_branded_email("Your order is dispatched, {$greet_name}", $body_html, 'On The Way'),
         [
             'Content-Type: text/html; charset=UTF-8',
-            'From: Aapsarha <noreply@aapsarha.com>',
+            'From: Aapsarha <support@aapsarha.com>',
             'Reply-To: Aapsarha Support <support@aapsarha.com>',
         ]
     );
@@ -1139,17 +1418,17 @@ function aapsarha_notify_stock_waitlist($product_id, $stock_status, $product = n
 
             $safe_title = esc_html($title);
             $safe_img = $img_url ? (function_exists('esc_url') ? esc_url($img_url) : esc_attr($img_url)) : '';
-            $card_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0 18px;background-color:#FAF8F5;border:1px solid #E8E3D8;border-radius:10px;"><tr>';
+            $card_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0 18px;background-color:#F8F6F0;border:1px solid #E6DFD3;border-radius:10px;"><tr>';
             if ($safe_img !== '') {
-                $card_html .= '<td style="width:92px;padding:12px 0 12px 12px;vertical-align:middle;"><img src="' . $safe_img . '" alt="' . $safe_title . '" style="width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #E8E3D8;display:block;" /></td>';
+                $card_html .= '<td style="width:92px;padding:12px 0 12px 12px;vertical-align:middle;"><img src="' . $safe_img . '" alt="' . $safe_title . '" style="width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #E6DFD3;display:block;" /></td>';
             }
             $card_html .= '<td style="padding:14px 16px;vertical-align:middle;">'
-                . ($sku ? '<div style="font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#A68758;margin-bottom:4px;">' . esc_html($sku) . '</div>' : '')
+                . ($sku ? '<div style="font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#B8925A;margin-bottom:4px;">' . esc_html($sku) . '</div>' : '')
                 . '<div style="font-size:15px;font-weight:700;color:#111111;margin-bottom:4px;">' . $safe_title . '</div>'
                 . ($price > 0 ? '<div style="font-size:14px;font-weight:700;color:#111111;">&#8377;' . esc_html((string) $price) . '</div>' : '')
                 . '</td></tr></table>';
 
-            $body_html = '<p style="margin:0 0 14px;color:#6B6560;">' . esc_html($greet_line) . '<strong>' . $safe_title . '</strong> is back in stock in limited quantities.</p>'
+            $body_html = '<p style="margin:0 0 14px;color:#666666;">' . esc_html($greet_line) . '<strong>' . $safe_title . '</strong> is back in stock in limited quantities.</p>'
                 . $card_html
                 . '<div>' . aapsarha_email_btn($product_url, 'Shop Now', 'primary') . '</div>';
             wp_mail(
@@ -1158,7 +1437,7 @@ function aapsarha_notify_stock_waitlist($product_id, $stock_status, $product = n
                 aapsarha_wrap_branded_email($heading, $body_html, 'Restock Alert'),
                 [
                     'Content-Type: text/html; charset=UTF-8',
-                    'From: Aapsarha <noreply@aapsarha.com>',
+                    'From: Aapsarha <support@aapsarha.com>',
                     'Reply-To: Aapsarha Support <support@aapsarha.com>',
                 ]
             );
@@ -1248,7 +1527,7 @@ function aapsarha_rest_submit_event_inquiry(WP_REST_Request $request) {
         $table_rows = '';
         foreach ($rows as $row) {
             $table_rows .= '<tr>'
-                . '<td style="padding:6px 10px 6px 0;font-weight:600;color:#6E685F;vertical-align:top;white-space:nowrap;">' . esc_html($row[0]) . '</td>'
+                . '<td style="padding:6px 10px 6px 0;font-weight:600;color:#666666;vertical-align:top;white-space:nowrap;">' . esc_html($row[0]) . '</td>'
                 . '<td style="padding:6px 0;color:#111111;">' . esc_html($row[1]) . '</td>'
                 . '</tr>';
         }
@@ -2044,19 +2323,20 @@ function aapsarha_rest_customer_otp_send(WP_REST_Request $request) {
         if (function_exists('add_action')) {
             add_action('wp_mail_failed', $on_mail_failed);
         }
-        $otp_body_html = '<p style="margin:0 0 14px;color:#6B6560;">' . esc_html($greet) . ' your Aapsarha verification code is <strong>' . esc_html($otp) . '</strong>.</p>'
-            . '<div style="margin:0 0 18px;padding:16px 20px;background-color:#FAF8F5;border:1px solid #E8E3D8;border-radius:10px;text-align:center;">'
-            . '<div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6B6560;margin-bottom:6px;">Verification Code</div>'
-            . '<div style="font-size:28px;font-weight:700;letter-spacing:0.24em;color:#111111;user-select:all;">' . esc_html($otp) . '</div>'
+        $otp_body_html = '<p style="margin:0 0 14px;color:#666666;">Your Aapsarha verification code is <strong>' . esc_html($otp) . '</strong>.</p>'
+            . '<div style="margin:0 0 18px;padding:18px 20px;background-color:#F8F6F0;border:1px solid #B8925A;border-radius:10px;text-align:center;">'
+            . '<div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#B8925A;margin-bottom:8px;">Verification Code</div>'
+            . '<div style="font-size:30px;font-weight:700;letter-spacing:0.24em;color:#111111;user-select:all;-webkit-user-select:all;font-family:\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;">' . esc_html($otp) . '</div>'
+            . '<div style="font-size:11px;color:#666666;margin-top:8px;">Tap the code above to select and copy.</div>'
             . '</div>'
-            . '<p style="margin:0;font-size:12px;color:#6B6560;">This code expires in 10 minutes. If you did not request this, you can safely ignore this email.</p>';
+            . '<p style="margin:0;font-size:12px;color:#666666;">This code expires in 10 minutes. If you did not request this, you can safely ignore this email.</p>';
         $sent = wp_mail(
             $email,
             $otp . ' is your Aapsarha verification code',
             aapsarha_wrap_branded_email($heading, $otp_body_html, 'Account Security'),
             [
                 'Content-Type: text/html; charset=UTF-8',
-                'From: Aapsarha <noreply@aapsarha.com>',
+                'From: Aapsarha <support@aapsarha.com>',
                 'Reply-To: Aapsarha Support <support@aapsarha.com>',
             ]
         );
@@ -2167,12 +2447,32 @@ function aapsarha_rest_customer_otp_verify(WP_REST_Request $request) {
         $first_name = trim(explode(' ', trim($resolved_name))[0]);
         $welcome_name = ($first_name && strtolower($resolved_name) !== 'aapsarha guest') ? $first_name : 'there';
         $front = aapsarha_storefront_base_url();
-        $welcome_html = '<p style="margin:0 0 14px;color:#6B6560;">Hi ' . esc_html($welcome_name) . ', your Aapsarha account is now ready. You can save your favorite pieces, track orders, and check out faster with your saved address.</p>'
-            . '<div style="margin:14px 0;padding:14px 16px;background-color:#FAF8F5;border:1px solid #E8E3D8;border-radius:10px;font-size:13px;">'
-            . '<div style="margin-bottom:6px;">Account Email: <strong>' . esc_html($email) . '</strong></div>'
-            . '<div>Benefits: <strong>Saved Wishlist &middot; Fast Checkout &middot; Order Tracking</strong></div>'
+        $welcome_html = '<div style="margin:0 0 16px;">'
+            . '<a href="' . esc_url($front . '/shop') . '" style="text-decoration:none;display:block;">'
+            . '<img src="' . esc_url($front . '/brand/hero-banner.webp') . '" alt="Aapsarha Everyday Premium Jewelry" style="width:100%;max-height:190px;object-fit:cover;object-position:center top;border-radius:10px;border:1px solid #E6DFD3;display:block;" />'
+            . '</a>'
             . '</div>'
-            . '<div style="margin-top:18px;">'
+            . '<p style="margin:0 0 16px;color:#666666;">Hi ' . esc_html($welcome_name) . ', your Aapsarha account is now ready. Save your favorite everyday pieces, track orders, and check out faster anytime.</p>'
+            . '<div style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#B8925A;">Featured Pieces</div>'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;border-collapse:separate;border-spacing:0;">'
+            . '<tr>'
+            . '<td width="50%" valign="top" style="padding-right:6px;">'
+            . '<a href="' . esc_url($front . '/product/bloom-charm-necklace') . '" style="display:block;text-decoration:none;background-color:#F8F6F0;border:1px solid #E6DFD3;border-radius:10px;padding:10px;">'
+            . '<img src="' . esc_url($front . '/products/2025/10/Bloom-Charm-Pendant-02-e1768575536893.png') . '" alt="Bloom Charm Necklace" style="width:100%;height:110px;object-fit:cover;border-radius:7px;display:block;background-color:#FFFFFF;" />'
+            . '<div style="margin:8px 0 2px;font-size:13px;font-weight:600;line-height:1.3;color:#111111;">Bloom Charm Necklace</div>'
+            . '<div style="font-size:12px;font-weight:600;color:#666666;">&#8377;499</div>'
+            . '</a>'
+            . '</td>'
+            . '<td width="50%" valign="top" style="padding-left:6px;">'
+            . '<a href="' . esc_url($front . '/product/twisted-gold-hoops') . '" style="display:block;text-decoration:none;background-color:#F8F6F0;border:1px solid #E6DFD3;border-radius:10px;padding:10px;">'
+            . '<img src="' . esc_url($front . '/products/2025/11/Twisted-Gold-Hoops-02-e1768584909111.png') . '" alt="Twisted Gold Hoops" style="width:100%;height:110px;object-fit:cover;border-radius:7px;display:block;background-color:#FFFFFF;" />'
+            . '<div style="margin:8px 0 2px;font-size:13px;font-weight:600;line-height:1.3;color:#111111;">Twisted Gold Hoops</div>'
+            . '<div style="font-size:12px;font-weight:600;color:#666666;">&#8377;249</div>'
+            . '</a>'
+            . '</td>'
+            . '</tr>'
+            . '</table>'
+            . '<div style="margin-top:4px;">'
             . aapsarha_email_btn($front . '/shop', 'Explore Collection', 'primary')
             . aapsarha_email_btn($front . '/account', 'View Account', 'secondary')
             . '</div>';
@@ -2182,7 +2482,7 @@ function aapsarha_rest_customer_otp_verify(WP_REST_Request $request) {
             aapsarha_wrap_branded_email(($welcome_name !== 'there' ? "Welcome to Aapsarha, {$welcome_name}" : 'Welcome to Aapsarha'), $welcome_html, 'Welcome'),
             [
                 'Content-Type: text/html; charset=UTF-8',
-                'From: Aapsarha <noreply@aapsarha.com>',
+                'From: Aapsarha <support@aapsarha.com>',
                 'Reply-To: Aapsarha Support <support@aapsarha.com>',
             ]
         );
