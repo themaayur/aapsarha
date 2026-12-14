@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { api } from '../lib/api';
 import { useBodyScrollLock } from '../lib/useBodyScrollLock';
+import LoginTermsCheckbox from './LoginTermsCheckbox';
 
 export default function LoginModal() {
   const user = useAuthStore((s) => s.user);
@@ -23,6 +24,7 @@ export default function LoginModal() {
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpMsg, setOtpMsg] = useState('');
   const [otpErr, setOtpErr] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   if (!isVisible || typeof document === 'undefined') {
     return null;
@@ -42,6 +44,10 @@ export default function LoginModal() {
     const email = form.email.trim().toLowerCase();
     if (!form.fullName.trim() || digits.length !== 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setOtpErr('Please enter your full name, a valid 10-digit mobile number, and a valid email address.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setOtpErr('Please accept our Terms & Conditions and Privacy Policy to continue.');
       return;
     }
 
@@ -212,6 +218,8 @@ export default function LoginModal() {
                 />
               </label>
 
+              <LoginTermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
+
               <button
                 type="submit"
                 disabled={otpLoading}
@@ -234,6 +242,8 @@ export default function LoginModal() {
                   className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg text-center text-base tracking-[0.35em] font-bold focus:outline-none focus:border-[#111111]"
                 />
               </label>
+
+              <LoginTermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
 
               <button
                 type="submit"

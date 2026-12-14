@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import LoginTermsCheckbox from '../components/LoginTermsCheckbox';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Banknote, UserCheck, X, Gift, MessageCircle, Truck } from 'lucide-react';
@@ -83,6 +84,7 @@ export default function CheckoutPage() {
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpMsg, setOtpMsg] = useState('');
   const [otpErr, setOtpErr] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -241,6 +243,10 @@ export default function CheckoutPage() {
     const email = otpForm.email.trim().toLowerCase();
     if (!otpForm.fullName.trim() || digits.length !== 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setOtpErr('Enter your name, 10-digit mobile number, and valid email.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setOtpErr('Please accept our Terms & Conditions and Privacy Policy to continue.');
       return;
     }
     setOtpLoading(true);
@@ -633,6 +639,7 @@ export default function CheckoutPage() {
                       placeholder="Email for OTP *"
                       className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
                     />
+                    <LoginTermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
                     <button
                       type="submit"
                       disabled={otpLoading}
@@ -652,6 +659,7 @@ export default function CheckoutPage() {
                       placeholder="Enter 6-digit OTP"
                       className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg text-center text-base tracking-[0.3em] font-bold focus:outline-none focus:border-[#111111]"
                     />
+                    <LoginTermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
                     <button
                       type="submit"
                       disabled={otpLoading}

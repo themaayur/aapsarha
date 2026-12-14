@@ -6,6 +6,7 @@ import { useCartStore } from '../store/useCartStore';
 import { api, assetUrl } from '../lib/api';
 import { usePageMeta } from '../lib/usePageMeta';
 import SmartImage from '../components/SmartImage';
+import LoginTermsCheckbox from '../components/LoginTermsCheckbox';
 
 function loadRazorpayScript() {
   if (typeof window !== 'undefined' && window.Razorpay) {
@@ -42,6 +43,7 @@ export default function AccountPage() {
   const [otpNotice, setOtpNotice] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [profileForm, setProfileForm] = useState({
     fullName: user?.fullName || '',
@@ -99,6 +101,10 @@ export default function AccountPage() {
     const email = loginForm.email.trim().toLowerCase();
     if (!loginForm.fullName.trim() || digits.length !== 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setLoginError('Please enter your full name, a valid 10-digit mobile number, and a valid email address.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setLoginError('Please accept our Terms & Conditions and Privacy Policy to continue.');
       return;
     }
 
@@ -317,6 +323,8 @@ export default function AccountPage() {
                 />
               </label>
 
+              <LoginTermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
+
               <button
                 type="submit"
                 disabled={loggingIn}
@@ -339,6 +347,8 @@ export default function AccountPage() {
                   className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg text-center text-base tracking-[0.35em] font-bold focus:outline-none focus:border-[#111111]"
                 />
               </label>
+
+              <LoginTermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />
 
               <button
                 type="submit"

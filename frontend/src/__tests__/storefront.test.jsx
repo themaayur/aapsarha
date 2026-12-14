@@ -458,6 +458,9 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     await user.type(screen.getByLabelText(/Mobile Number/i), '9876543210');
     await user.type(screen.getByLabelText(/Email Address/i), 'aditi@example.com');
     await user.click(screen.getByRole('button', { name: /Send OTP to Email/i }));
+    expect(screen.queryByLabelText(/Enter 6-Digit Email OTP/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /Terms & Conditions/i }));
+    await user.click(screen.getByRole('button', { name: /Send OTP to Email/i }));
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Enter 6-Digit Email OTP/i)).toBeInTheDocument();
