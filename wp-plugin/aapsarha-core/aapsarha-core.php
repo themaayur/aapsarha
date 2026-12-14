@@ -47,6 +47,19 @@ function aapsarha_send_cors_headers() {
 }
 
 add_action('init', function () {
+    if (function_exists('register_post_status')) {
+        register_post_status('wc-dispatched', [
+            'label'                     => 'Dispatched',
+            'public'                    => true,
+            'exclude_from_search'       => false,
+            'show_in_admin_all_list'    => true,
+            'show_in_admin_status_list' => true,
+            'label_count'               => function_exists('_n_noop')
+                ? _n_noop('Dispatched <span class="count">(%s)</span>', 'Dispatched <span class="count">(%s)</span>')
+                : ['Dispatched <span class="count">(%s)</span>', 'Dispatched <span class="count">(%s)</span>'],
+        ]);
+    }
+
     $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : '';
     $uri = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
     if ($method === 'OPTIONS' && strpos($uri, '/wp-json/aapsarha/v1/') !== false) {
@@ -325,12 +338,104 @@ add_action('rest_api_init', function () {
         'callback'            => 'aapsarha_rest_razorpay_webhook',
     ]);
 
+    register_rest_route($ns, '/orders/(?P<order_id>[a-zA-Z0-9\-_]+)/pay-online', [
+        'methods'             => 'POST',
+        'permission_callback' => '__return_true',
+        'callback'            => 'aapsarha_rest_pay_cod_order_online',
+    ]);
+
     register_rest_route($ns, '/orders/(?P<order_id>[a-zA-Z0-9\-_]+)', [
         'methods'             => 'GET',
         'permission_callback' => '__return_true',
         'callback'            => 'aapsarha_rest_get_order',
     ]);
 });
+
+if (function_exists('add_filter')) {
+    add_filter('wc_order_statuses', 'aapsarha_register_dispatched_order_status');
+    add_filter('woocommerce_email_styles', 'aapsarha_wc_email_styles', 20, 2);
+    add_filter('woocommerce_email_header', 'aapsarha_wc_email_header', 20, 2);
+    add_filter('woocommerce_email_footer', 'aapsarha_wc_email_footer', 5, 1);
+    add_filter('woocommerce_email_from_name', 'aapsarha_wc_email_brand_replace', 20);
+    add_filter('woocommerce_email_footer_text', 'aapsarha_wc_email_footer_text', 20);
+    add_filter('woocommerce_email_format_string', 'aapsarha_wc_email_brand_replace', 20);
+}
+
+function aapsarha_register_dispatched_order_status($statuses) {
+    if (!is_array($statuses)) {
+        $statuses = [];
+    }
+    $updated = [];
+    $inserted = false;
+    foreach ($statuses as $key => $label) {
+        $updated[$key] = $label;
+        if ($key === 'wc-processing') {
+            $updated['wc-dispatched'] = 'Dispatched';
+            $inserted = true;
+        }
+    }
+    if (!$inserted) {
+        $updated['wc-dispatched'] = 'Dispatched';
+    }
+    return $updated;
+}
+
+function aapsarha_wc_email_brand_replace($text) {
+    $text = str_ireplace('Aapsarha API', 'Aapsarha', (string) $text);
+    return str_replace(['—', '–'], '', $text);
+}
+
+function aapsarha_wrap_branded_email($heading, $body_html) {
+    $safe_heading = esc_html((string) $heading);
+    return '<!DOCTYPE html>'
+        . '<html lang="en"><head><meta charset="UTF-8" /></head>'
+        . '<body style="margin:0;padding:0;background-color:#F8F6F0;color:#111111;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8F6F0;padding:32px 16px;">'
+        . '<tr><td align="center">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E8E3D8;border-radius:12px;overflow:hidden;">'
+        . '<tr><td style="padding:24px 28px 18px;border-bottom:2px solid #C5A87E;text-align:center;">'
+        . '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:22px;letter-spacing:0.18em;color:#111111;font-weight:600;">AAPSARHA</div>'
+        . '</td></tr>'
+        . '<tr><td style="padding:28px;color:#111111;font-size:15px;line-height:1.6;">'
+        . '<h1 style="margin:0 0 16px;font-family:Georgia,\'Times New Roman\',serif;font-size:22px;font-weight:500;color:#111111;">' . $safe_heading . '</h1>'
+        . $body_html
+        . '</td></tr>'
+        . '<tr><td style="padding:16px 28px;background-color:#F8F6F0;border-top:1px solid #E8E3D8;text-align:center;font-size:12px;color:#6E685F;">'
+        . 'Aapsarha, Pune'
+        . '</td></tr>'
+        . '</table>'
+        . '</td></tr></table>'
+        . '</body></html>';
+}
+
+function aapsarha_wc_email_styles($css, $email = null) {
+    $custom = "\n"
+        . "body, #wrapper { background-color: #F8F6F0 !important; color: #111111 !important; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; }\n"
+        . "#template_container { background-color: #FFFFFF !important; border: 1px solid #E8E3D8 !important; border-radius: 12px !important; box-shadow: none !important; }\n"
+        . "#template_header { background-color: #FFFFFF !important; color: #111111 !important; border-bottom: 2px solid #C5A87E !important; }\n"
+        . "#template_header h1, #body_content h2, #body_content h3 { font-family: Georgia, 'Times New Roman', serif !important; color: #111111 !important; }\n"
+        . "#body_content { background-color: #FFFFFF !important; color: #111111 !important; }\n"
+        . "#body_content_inner { color: #111111 !important; font-size: 14px !important; line-height: 1.6 !important; }\n"
+        . "#body_content_inner a { color: #C5A87E !important; }\n"
+        . "#template_footer td { color: #6E685F !important; }\n";
+    return (string) $css . $custom;
+}
+
+function aapsarha_wc_email_header($email_heading, $email = null) {
+    $clean_heading = aapsarha_wc_email_brand_replace((string) $email_heading);
+    echo '<p style="margin:0 0 10px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#C5A87E;font-weight:600;">Aapsarha</p>';
+    return $clean_heading;
+}
+
+function aapsarha_wc_email_footer($email = null) {
+    echo '<p style="margin:12px 0 0;font-size:12px;color:#6E685F;text-align:center;">Aapsarha, Pune</p>';
+    return '';
+}
+
+function aapsarha_wc_email_footer_text($footer_text) {
+    $clean = trim(aapsarha_wc_email_brand_replace((string) $footer_text));
+    return $clean !== '' ? $clean : 'Aapsarha, Pune';
+}
 
 function aapsarha_format_product($product) {
     $cats = wp_get_post_terms($product->get_id(), 'product_cat', ['fields' => 'names']);
@@ -838,11 +943,19 @@ function aapsarha_notify_stock_waitlist($product_id, $stock_status, $product = n
     foreach ((array) $waitlist[$key] as $entry) {
         $contact = $entry['contact'] ?? '';
         if (($entry['type'] ?? '') === 'email' && filter_var($contact, FILTER_VALIDATE_EMAIL) && function_exists('wp_mail')) {
+            $safe_title = esc_html($title);
+            $safe_url = function_exists('esc_url') ? esc_url($product_url) : esc_attr($product_url);
+            $body_html = '<p style="margin:0 0 14px;">Good news! <strong>' . $safe_title . '</strong> is back in stock at Aapsarha.</p>'
+                . '<p style="margin:0 0 20px;"><a href="' . $safe_url . '" style="display:inline-block;padding:10px 20px;background-color:#111111;color:#FFFFFF;text-decoration:none;border-radius:6px;font-size:14px;">Shop Now</a></p>'
+                . '<p style="margin:0;font-size:13px;color:#6E685F;">With love,<br />Aapsarha Pune</p>';
             wp_mail(
                 $contact,
-                "Back in Stock: {$title} — Aapsarha",
-                "Good news! {$title} is back in stock at Aapsarha.\n\nShop now before it sells out again: {$product_url}\n\nWith love,\nAapsarha Pune",
-                ['From: Aapsarha <noreply@aapsarha.com>']
+                "Back in Stock: {$title} | Aapsarha",
+                aapsarha_wrap_branded_email('Back in Stock', $body_html),
+                [
+                    'Content-Type: text/html; charset=UTF-8',
+                    'From: Aapsarha <noreply@aapsarha.com>',
+                ]
             );
         }
     }
@@ -903,30 +1016,45 @@ function aapsarha_rest_submit_event_inquiry(WP_REST_Request $request) {
     }
 
     if (function_exists('wp_mail')) {
-        $headers = ['From: Aapsarha <noreply@aapsarha.com>'];
+        $headers = [
+            'Content-Type: text/html; charset=UTF-8',
+            'From: Aapsarha <noreply@aapsarha.com>',
+        ];
         $safe_reply_email = aapsarha_valid_email($inquiry['contactEmail'] ?? '');
         if ($safe_reply_email && !preg_match('/[\r\n]/', $safe_reply_email)) {
             $headers[] = 'Reply-To: ' . $safe_reply_email;
         }
-        $body_lines = [
-            "Organizer: {$name}",
-            "Phone: {$phone}",
+        $rows = [
+            ['Organizer', $name],
+            ['Phone', $phone],
         ];
         if ($inquiry['contactEmail'] !== '') {
-            $body_lines[] = "Email: {$inquiry['contactEmail']}";
+            $rows[] = ['Email', $inquiry['contactEmail']];
         }
         if ($inquiry['organization'] !== '') {
-            $body_lines[] = "Organization: {$inquiry['organization']}";
+            $rows[] = ['Organization', $inquiry['organization']];
         }
-        $body_lines[] = "Venue: {$venue}";
-        $body_lines[] = "Type: {$inquiry['eventType']}";
-        $body_lines[] = "Date: {$inquiry['preferredDate']}";
-        $body_lines[] = "Notes: {$inquiry['message']}";
+        $rows[] = ['Venue', $venue];
+        $rows[] = ['Type', $inquiry['eventType']];
+        $rows[] = ['Date', $inquiry['preferredDate']];
+        if ($inquiry['message'] !== '') {
+            $rows[] = ['Notes', $inquiry['message']];
+        }
+        $table_rows = '';
+        foreach ($rows as $row) {
+            $table_rows .= '<tr>'
+                . '<td style="padding:6px 10px 6px 0;font-weight:600;color:#6E685F;vertical-align:top;white-space:nowrap;">' . esc_html($row[0]) . '</td>'
+                . '<td style="padding:6px 0;color:#111111;">' . esc_html($row[1]) . '</td>'
+                . '</tr>';
+        }
+        $body_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">'
+            . $table_rows
+            . '</table>';
 
         wp_mail(
             $events_email,
             'New Aapsarha Event Inquiry: ' . $venue,
-            implode("\n", $body_lines),
+            aapsarha_wrap_branded_email('New Event Inquiry', $body_html),
             $headers
         );
     }
@@ -1188,6 +1316,38 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
     if (!$full_name || strlen($phone) !== 10 || !$address || !preg_match('/^\d{6}$/', $pincode)) {
         return new WP_Error('invalid_checkout', 'Full name, 10-digit phone, address, and 6-digit pincode are required.', ['status' => 400]);
     }
+
+    $shipping_input = $body['shipping'] ?? null;
+    $has_shipping = false;
+    if (is_array($shipping_input)) {
+        foreach (['fullName', 'phone', 'address', 'city', 'state', 'pincode'] as $skey) {
+            if (trim((string) ($shipping_input[$skey] ?? '')) !== '') {
+                $has_shipping = true;
+                break;
+            }
+        }
+    }
+    $shipping_addr = null;
+    if ($has_shipping) {
+        $ship_name = sanitize_text_field((string) ($shipping_input['fullName'] ?? ''));
+        $ship_phone = substr(preg_replace('/\D+/', '', (string) ($shipping_input['phone'] ?? '')), -10);
+        $ship_address = sanitize_text_field((string) ($shipping_input['address'] ?? ''));
+        $ship_pincode = sanitize_text_field((string) ($shipping_input['pincode'] ?? ''));
+        if (!$ship_name || strlen($ship_phone) !== 10 || !$ship_address || !preg_match('/^\d{6}$/', $ship_pincode)) {
+            return new WP_Error('invalid_shipping', 'Shipping full name, 10-digit phone, address, and 6-digit pincode are required.', ['status' => 400]);
+        }
+        $ship_parts = explode(' ', $ship_name, 2);
+        $shipping_addr = [
+            'first_name' => $ship_parts[0],
+            'last_name'  => $ship_parts[1] ?? '',
+            'phone'      => $ship_phone,
+            'address_1'  => $ship_address,
+            'city'       => sanitize_text_field((string) ($shipping_input['city'] ?? '')),
+            'state'      => sanitize_text_field((string) ($shipping_input['state'] ?? 'MH')),
+            'postcode'   => $ship_pincode,
+            'country'    => 'IN',
+        ];
+    }
     if (!in_array($payment_method, ['razorpay', 'cod'], true)) {
         return new WP_Error('invalid_payment', 'Select Razorpay or Cash on Delivery.', ['status' => 400]);
     }
@@ -1233,7 +1393,7 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
         'country'    => 'IN',
     ];
     $order->set_address($billing, 'billing');
-    $order->set_address($billing, 'shipping');
+    $order->set_address($shipping_addr ?: $billing, 'shipping');
 
     $shipping_item = new WC_Order_Item_Shipping();
     $shipping_item->set_method_title($summary['shipping'] === 0 ? 'Free shipping' : 'Delivery Charges');
@@ -1439,6 +1599,104 @@ function aapsarha_rest_get_payment_config() {
     ]);
 }
 
+function aapsarha_can_pay_order_online($order) {
+    if (!$order || !method_exists($order, 'get_payment_method')) {
+        return false;
+    }
+    if ($order->get_payment_method() !== 'cod') {
+        return false;
+    }
+    $status = strtolower((string) $order->get_status());
+    if (strpos($status, 'wc-') === 0) {
+        $status = substr($status, 3);
+    }
+    if (!in_array($status, ['pending', 'processing', 'on-hold'], true)) {
+        return false;
+    }
+    $awb = method_exists($order, 'get_meta') ? trim((string) $order->get_meta('_aapsarha_awb_number')) : '';
+    return $awb === '';
+}
+
+function aapsarha_rest_pay_cod_order_online(WP_REST_Request $request) {
+    if (!function_exists('wc_get_order')) {
+        return new WP_Error('woocommerce_missing', 'WooCommerce is not active.', ['status' => 500]);
+    }
+    $rl = aapsarha_check_rate_limit('pay_cod_online', 15, 300);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
+
+    $id_param = sanitize_text_field((string) $request->get_param('order_id'));
+    $numeric = (int) preg_replace('/\D+/', '', $id_param);
+    $order = $numeric ? wc_get_order($numeric) : null;
+    if (!$order) {
+        return new WP_Error('not_found', 'Order not found.', ['status' => 404]);
+    }
+
+    $order_phone = method_exists($order, 'get_billing_phone')
+        ? substr(preg_replace('/\D+/', '', (string) $order->get_billing_phone()), -10)
+        : '';
+    $auth = aapsarha_require_customer_auth($request, $order_phone);
+    if (is_wp_error($auth)) {
+        return $auth;
+    }
+
+    if ($order->get_payment_method() !== 'cod') {
+        return new WP_Error('invalid_payment_method', 'Only Cash on Delivery orders can be paid online here.', ['status' => 400]);
+    }
+
+    if (!aapsarha_can_pay_order_online($order)) {
+        return new WP_Error('order_already_dispatched', 'Online payment is only available before dispatch.', ['status' => 400]);
+    }
+
+    $creds = aapsarha_get_razorpay_credentials();
+    if (!$creds['key_id'] || !$creds['key_secret']) {
+        return new WP_Error('razorpay_not_configured', 'Razorpay is not configured yet.', ['status' => 400]);
+    }
+
+    $amount_paise = (int) round(((float) $order->get_total()) * 100);
+    $rzp_res = wp_remote_post('https://api.razorpay.com/v1/orders', [
+        'timeout' => 15,
+        'headers' => [
+            'Authorization' => 'Basic ' . base64_encode($creds['key_id'] . ':' . $creds['key_secret']),
+            'Content-Type'  => 'application/json',
+        ],
+        'body' => wp_json_encode([
+            'amount'   => $amount_paise,
+            'currency' => 'INR',
+            'receipt'  => 'AAP-PAY-' . $order->get_id(),
+            'notes'    => [
+                'wc_order_id' => (string) $order->get_id(),
+                'phone'       => $order_phone,
+            ],
+        ]),
+    ]);
+
+    if (is_wp_error($rzp_res)) {
+        return new WP_Error('razorpay_error', 'Could not reach Razorpay: ' . $rzp_res->get_error_message(), ['status' => 502]);
+    }
+    $rzp_code = wp_remote_retrieve_response_code($rzp_res);
+    $rzp_body = json_decode(wp_remote_retrieve_body($rzp_res), true);
+    if ($rzp_code < 200 || $rzp_code >= 300 || empty($rzp_body['id'])) {
+        $msg = $rzp_body['error']['description'] ?? 'Failed to initialize Razorpay payment.';
+        return new WP_Error('razorpay_error', $msg, ['status' => 400]);
+    }
+
+    $order->update_meta_data('_aapsarha_razorpay_order_id', sanitize_text_field($rzp_body['id']));
+    $order->save();
+
+    return rest_ensure_response([
+        'razorpay' => [
+            'keyId'           => $creds['key_id'],
+            'razorpayOrderId' => $rzp_body['id'],
+            'amountPaise'     => $amount_paise,
+            'currency'        => 'INR',
+            'orderId'         => (string) $order->get_order_number(),
+            'wcOrderId'       => $order->get_id(),
+        ],
+    ]);
+}
+
 function aapsarha_rest_verify_payment(WP_REST_Request $request) {
     if (!function_exists('wc_get_order')) {
         return new WP_Error('woocommerce_missing', 'WooCommerce is not active.', ['status' => 500]);
@@ -1474,7 +1732,14 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
         return new WP_Error('invalid_signature', 'Payment signature verification failed.', ['status' => 400]);
     }
 
-    if (!(method_exists($order, 'is_paid') && $order->is_paid())) {
+    $was_cod = ($order->get_payment_method() === 'cod');
+    $already_paid_online = !$was_cod && method_exists($order, 'is_paid') && $order->is_paid();
+    if (!$already_paid_online) {
+        if ($was_cod) {
+            $order->set_payment_method('razorpay');
+            $order->set_payment_method_title('Razorpay (UPI / Cards / NetBanking)');
+            $order->add_order_note('Customer completed online Razorpay payment for COD order');
+        }
         $order->payment_complete($rzp_payment_id);
         aapsarha_reduce_order_stock_once($order);
         $order->add_order_note('Razorpay payment verified (Payment ID: ' . $rzp_payment_id . ').');
@@ -1570,12 +1835,18 @@ function aapsarha_rest_customer_otp_send(WP_REST_Request $request) {
         if (function_exists('add_action')) {
             add_action('wp_mail_failed', $on_mail_failed);
         }
+        $otp_body_html = '<p style="margin:0 0 14px;">' . esc_html($greet) . '</p>'
+            . '<p style="margin:0 0 16px;">Use the verification code below to sign in and link your mobile number (' . esc_html($phone) . ') with this email.</p>'
+            . '<div style="margin:0 0 18px;padding:16px 20px;background-color:#F8F6F0;border:1px solid #E8E3D8;border-radius:8px;text-align:center;">'
+            . '<div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#6E685F;margin-bottom:6px;">Verification Code: <span style="font-size:24px;font-weight:700;letter-spacing:0.18em;color:#111111;display:block;margin-top:6px;">' . esc_html($otp) . '</span></div>'
+            . '</div>'
+            . '<p style="margin:0;font-size:13px;color:#6E685F;">Valid for 10 minutes. Do not share this code with anyone.</p>';
         $sent = wp_mail(
             $email,
             'Your Aapsarha Verification Code: ' . $otp,
-            "{$greet}\n\nYour one-time verification code for Aapsarha is: {$otp}\n\nThis code is valid for 10 minutes and links your mobile number ({$phone}) with this email. Do not share this code with anyone.\n\n— Team Aapsarha",
+            aapsarha_wrap_branded_email('Sign In Verification', $otp_body_html),
             [
-                'Content-Type: text/plain; charset=UTF-8',
+                'Content-Type: text/html; charset=UTF-8',
                 'From: Aapsarha <noreply@aapsarha.com>',
                 'Reply-To: Aapsarha Support <support@aapsarha.com>',
             ]
@@ -1786,6 +2057,7 @@ function aapsarha_rest_get_customer_orders(WP_REST_Request $request) {
             'paymentUrl'    => method_exists($order, 'get_checkout_payment_url') ? $order->get_checkout_payment_url() : '',
             'status'        => $order->get_status(),
             'paymentMethod' => $order->get_payment_method(),
+            'canPayOnline'  => aapsarha_can_pay_order_online($order),
             'items'         => $items,
             'giftNote'      => method_exists($order, 'get_meta') ? (string) $order->get_meta('_aapsarha_gift_note') : '',
             'tracking'      => aapsarha_get_order_tracking($order),
@@ -1950,6 +2222,57 @@ if (function_exists('add_action')) {
     });
 
     add_action('woocommerce_process_shop_order_meta', 'aapsarha_save_order_tracking_meta');
+    add_action('woocommerce_admin_order_data_after_billing_address', 'aapsarha_render_admin_gift_note_after_billing');
+
+    if (function_exists('add_filter')) {
+        add_filter('manage_edit-shop_order_columns', 'aapsarha_add_gift_note_order_column');
+        add_filter('manage_woocommerce_page_wc-orders_columns', 'aapsarha_add_gift_note_order_column');
+    }
+    add_action('manage_shop_order_posts_custom_column', 'aapsarha_render_gift_note_order_column', 10, 2);
+    add_action('manage_woocommerce_page_wc-orders_custom_column', 'aapsarha_render_gift_note_order_column', 10, 2);
+}
+
+function aapsarha_render_admin_gift_note_after_billing($order) {
+    if (!$order || !method_exists($order, 'get_meta')) {
+        return;
+    }
+    $gift_note = trim((string) $order->get_meta('_aapsarha_gift_note'));
+    ?>
+    <p class="form-field form-field-wide">
+        <strong>Gift Note:</strong>
+        <?php if ($gift_note !== '') : ?>
+            <span style="display:inline-block;margin-top:4px;padding:6px 10px;background:#F8F6F0;border-left:3px solid #C5A87E;color:#111111;"><?php echo esc_html($gift_note); ?></span>
+        <?php else : ?>
+            <span style="color:#6E685F;">No gift note</span>
+        <?php endif; ?>
+    </p>
+    <?php
+}
+
+function aapsarha_add_gift_note_order_column($columns) {
+    if (!is_array($columns)) {
+        $columns = [];
+    }
+    $columns['aapsarha_gift_note'] = 'Gift Note';
+    return $columns;
+}
+
+function aapsarha_render_gift_note_order_column($column, $post_or_order) {
+    if ($column !== 'aapsarha_gift_note') {
+        return;
+    }
+    $order = null;
+    if (is_object($post_or_order) && method_exists($post_or_order, 'get_meta')) {
+        $order = $post_or_order;
+    } elseif (function_exists('wc_get_order')) {
+        $order = wc_get_order((int) $post_or_order);
+    }
+    $gift_note = ($order && method_exists($order, 'get_meta')) ? trim((string) $order->get_meta('_aapsarha_gift_note')) : '';
+    if ($gift_note !== '') {
+        echo '<span title="' . esc_attr($gift_note) . '" style="display:inline-block;padding:2px 8px;background:#F8F6F0;border:1px solid #C5A87E;border-radius:4px;color:#111111;font-size:12px;">' . esc_html($gift_note) . '</span>';
+    } else {
+        echo '<span style="color:#6E685F;font-size:12px;">No gift note</span>';
+    }
 }
 
 function aapsarha_render_order_tracking_meta_box($post_or_order) {
@@ -1965,9 +2288,18 @@ function aapsarha_render_order_tracking_meta_box($post_or_order) {
         'awbNumber'   => '',
         'trackingUrl' => '',
     ];
+    $gift_note = ($order && method_exists($order, 'get_meta')) ? trim((string) $order->get_meta('_aapsarha_gift_note')) : '';
 
     wp_nonce_field('aapsarha_save_order_tracking', 'aapsarha_order_tracking_nonce');
     ?>
+    <div style="margin-bottom:12px;padding:10px;background:#F8F6F0;border:1px solid #E8E3D8;border-left:3px solid #C5A87E;border-radius:4px;">
+        <div style="font-weight:600;color:#111111;margin-bottom:4px;">Gift Note</div>
+        <?php if ($gift_note !== '') : ?>
+            <div style="color:#111111;white-space:pre-wrap;"><?php echo esc_html($gift_note); ?></div>
+        <?php else : ?>
+            <div style="color:#6E685F;">No gift note</div>
+        <?php endif; ?>
+    </div>
     <p>
         <label for="aapsarha_courier_name"><strong>Courier Name</strong></label><br />
         <input type="text" id="aapsarha_courier_name" name="aapsarha_courier_name" class="widefat" value="<?php echo esc_attr($tracking['courierName']); ?>" placeholder="e.g. Delhivery, BlueDart, DTDC" />

@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { User, Package, LogOut, CheckCircle2, Heart, Trash2, RefreshCw, Truck } from 'lucide-react';
+import { User, Package, LogOut, CheckCircle2, Heart, Trash2, RefreshCw, Truck, CreditCard } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
 import { api, assetUrl } from '../lib/api';
 import { usePageMeta } from '../lib/usePageMeta';
 import SmartImage from '../components/SmartImage';
 
+function loadRazorpayScript() {
+  if (typeof window !== 'undefined' && window.Razorpay) {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function AccountPage() {
   usePageMeta({
-    title: 'My Account — Aapsarha',
+    title: 'My Account · Aapsarha',
     description: 'Manage your Aapsarha profile, saved addresses, orders, and wishlist.'
   });
   const { user, token, orders, wishlist = [], login, updateProfile, mergeOrders, mergeWishlist, toggleWishlist, logout } = useAuthStore();
@@ -40,6 +54,9 @@ export default function AccountPage() {
   });
   const [savedNotice, setSavedNotice] = useState('');
   const [syncingOrders, setSyncingOrders] = useState(false);
+  const [payingOrderId, setPayingOrderId] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [paymentSuccess, setPaymentSuccess] = useState('');
 
   const syncCustomerOrders = useCallback(async (phone, authToken = token) => {
     const clean = String(phone || '').replace(/\D+/g, '').slice(-10);
@@ -167,6 +184,72 @@ export default function AccountPage() {
     updateProfile(profileForm);
     setSavedNotice('Profile & shipping details updated.');
     setTimeout(() => setSavedNotice(''), 3000);
+  };
+
+  const handlePayCodOnline = async (order) => {
+    if (!order?.orderId || payingOrderId) return;
+    setPaymentError('');
+    setPaymentSuccess('');
+    setPayingOrderId(order.orderId);
+    try {
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay checkout. Please try again.');
+      }
+      const res = await api.createOrderOnlinePayment(order.orderId, token);
+      const rzpData = res?.razorpay || res;
+      if (!rzpData?.keyId || !(rzpData?.razorpayOrderId || rzpData?.orderId)) {
+        throw new Error('Could not initialize online payment for this order.');
+      }
+      await new Promise((resolve, reject) => {
+        const rzp = new window.Razorpay({
+          key: rzpData.keyId,
+          amount: rzpData.amountPaise || rzpData.amount,
+          currency: rzpData.currency || 'INR',
+          name: 'Aapsarha',
+          description: `Order ${order.orderId}`,
+          order_id: rzpData.razorpayOrderId || rzpData.orderId,
+          prefill: {
+            name: user?.fullName || order.customer?.fullName || '',
+            email: user?.email || order.customer?.email || '',
+            contact: user?.phone || order.customer?.phone || ''
+          },
+          theme: { color: '#111111' },
+          handler: async (response) => {
+            try {
+              const verifyFn = api.verifyRazorpayPayment || api.verifyPayment;
+              await verifyFn({
+                wcOrderId: rzpData.wcOrderId || order.wcOrderId,
+                orderId: order.orderId,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature
+              });
+              mergeOrders([
+                {
+                  ...order,
+                  paymentMethod: 'razorpay',
+                  status: String(order.status || '').toLowerCase() === 'pending' ? 'processing' : order.status,
+                  paymentId: response.razorpay_payment_id
+                }
+              ]);
+              setPaymentSuccess(`Payment received for order ${order.orderId}.`);
+              resolve();
+            } catch (verifyErr) {
+              reject(verifyErr);
+            }
+          },
+          modal: {
+            ondismiss: () => reject(new Error('Payment cancelled.'))
+          }
+        });
+        rzp.open();
+      });
+    } catch (err) {
+      setPaymentError(err?.message || 'Could not complete online payment.');
+    } finally {
+      setPayingOrderId('');
+    }
   };
 
   if (!user) {
@@ -373,6 +456,17 @@ export default function AccountPage() {
               Refresh
             </button>
           </div>
+          {paymentError && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+              {paymentError}
+            </div>
+          )}
+          {paymentSuccess && (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{paymentSuccess}</span>
+            </div>
+          )}
           {orders.length === 0 ? (
             <div className="bg-white p-8 rounded-2xl border border-[#E8E3D8] text-center space-y-3">
               <Package className="w-8 h-8 text-[#C5A87E] mx-auto" />
@@ -402,10 +496,33 @@ export default function AccountPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8E3D8] text-[#A68758] font-bold uppercase">
-                      {order.status}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`px-2.5 py-0.5 rounded border font-bold ${
+                        String(order.status || '').toLowerCase() === 'dispatched'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-[#FAF8F5] border-[#E8E3D8] text-[#A68758] uppercase'
+                      }`}
+                    >
+                      {String(order.status || '').toLowerCase() === 'dispatched'
+                        ? 'Dispatched'
+                        : order.status}
                     </span>
+                    {String(order.paymentMethod || '').toLowerCase() === 'cod' &&
+                      ['pending', 'processing', 'on-hold'].includes(String(order.status || '').toLowerCase()) &&
+                      !order.tracking?.awbNumber && (
+                        <button
+                          type="button"
+                          disabled={payingOrderId === order.orderId}
+                          onClick={() => handlePayCodOnline(order)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] disabled:opacity-50 font-semibold transition-colors"
+                        >
+                          <CreditCard className="w-3 h-3" />
+                          <span>
+                            {payingOrderId === order.orderId ? 'Opening Razorpay...' : 'Pay Online (UPI / Card)'}
+                          </span>
+                        </button>
+                      )}
                     {['pending', 'failed'].includes(String(order.status || '').toLowerCase()) && order.paymentUrl && (
                       <a
                         href={order.paymentUrl}

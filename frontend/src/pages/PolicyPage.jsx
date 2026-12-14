@@ -10,7 +10,7 @@ const POLICIES = {
       {
         heading: 'Our Story',
         paragraphs: [
-          'Our journey began with a simple thought: jewelry should be more than just an accessory. It should be a part of your lifestyle — a touch of elegance you can carry effortlessly, every single day.',
+          'Our journey began with a simple thought: jewelry should be more than just an accessory. It should be a part of your lifestyle: a touch of elegance you can carry effortlessly, every single day.',
           'From thoughtfully designed collections to a seamless shopping experience, Aapsarha is built on one promise: to bring you jewelry that combines premium quality with everyday wearability.'
         ]
       },
@@ -35,13 +35,13 @@ const POLICIES = {
       {
         heading: '1. Processing Time',
         paragraphs: [
-          'Orders are processed within 1–3 business days after payment confirmation. Processing may take longer during high-demand periods, festivals, or unforeseen circumstances. Orders placed on weekends or public holidays will be processed the next business day.'
+          'Orders are processed within 1 to 3 business days after payment confirmation. Processing may take longer during high-demand periods, festivals, or unforeseen circumstances. Orders placed on weekends or public holidays will be processed the next business day.'
         ]
       },
       {
         heading: '2. Shipping Methods & Delivery',
         paragraphs: [
-          'We ship through reliable courier partners across India. Estimated delivery time is 3–7 business days depending on your location. For remote or rural areas, delivery may take longer.'
+          'We ship through reliable courier partners across India. Estimated delivery time is 3 to 7 business days depending on your location. For remote or rural areas, delivery may take longer.'
         ]
       },
       {
@@ -127,7 +127,7 @@ const POLICIES = {
       {
         heading: '4. Refund Process',
         paragraphs: [
-          'If your damage claim is approved, we will issue a refund or arrange a replacement depending on availability and your preference. Refunds will be processed within 5–7 business days back to the original payment method.'
+          'If your damage claim is approved, we will issue a refund or arrange a replacement depending on availability and your preference. Refunds will be processed within 5 to 7 business days back to the original payment method.'
         ]
       },
       {
@@ -296,7 +296,7 @@ const POLICIES = {
 export default function PolicyPage({ type = 'about' }) {
   const doc = POLICIES[type] || POLICIES.about;
   usePageMeta({
-    title: `${doc.title} — Aapsarha`,
+    title: `${doc.title} · Aapsarha`,
     description: doc.intro
   });
 

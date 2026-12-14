@@ -6,7 +6,7 @@ import DEFAULT_EVENTS from '../../public/data/events.json';
 
 export default function EventsPage() {
   usePageMeta({
-    title: 'Pop-Up Events & Exhibitions — Aapsarha',
+    title: 'Pop-Up Events & Exhibitions · Aapsarha',
     description:
       'Visit Aapsarha Jewelry pop-up stalls and corporate flea markets across Pune, or invite us to your venue.'
   });
@@ -156,6 +156,7 @@ export default function EventsPage() {
                 required
                 value={form.organizerName}
                 onChange={(e) => setForm({ ...form, organizerName: e.target.value })}
+                placeholder="Your full name"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
             </label>

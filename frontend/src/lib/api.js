@@ -360,6 +360,19 @@ export const api = {
     ),
   verifyPayment: (payload) =>
     request('/orders/verify-payment', { method: 'POST', body: JSON.stringify(payload) }),
+  verifyRazorpayPayment: (payload) =>
+    request('/orders/verify-payment', { method: 'POST', body: JSON.stringify(payload) }),
+  createOrderOnlinePayment: (orderId, token = '') =>
+    strictOnlineOrDemo(
+      () =>
+        request(`/orders/${encodeURIComponent(orderId)}/pay-online`, {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }),
+      async () => {
+        throw new Error('Online payment is not available in demo mode.');
+      }
+    ),
   sendCustomerOtp: (payload) =>
     strictOnlineOrDemo(
       () => request('/customer/otp/send', { method: 'POST', body: JSON.stringify(payload) }),

@@ -289,4 +289,70 @@ describe('Aapsarha Dev API', () => {
       else process.env.AAPSARHA_META_PIXEL_ID = prevPixel;
     }
   });
+
+  it('supports optional separate shipping address on checkout and mirrors billing when omitted', async () => {
+    const app = createApp();
+    const mirrored = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'cod'
+      });
+    expect(mirrored.status).toBe(201);
+    expect(mirrored.body.order.shippingAddress.address).toBe('Baner Road');
+    expect(mirrored.body.order.shippingAddress.pincode).toBe('411045');
+
+    const separate = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        shipping: { fullName: 'Riya Sharma', phone: '9876509876', address: 'Koregaon Park', city: 'Pune', state: 'Maharashtra', pincode: '411001' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'cod'
+      });
+    expect(separate.status).toBe(201);
+    expect(separate.body.order.customer.address).toBe('Baner Road');
+    expect(separate.body.order.shippingAddress.fullName).toBe('Riya Sharma');
+    expect(separate.body.order.shippingAddress.address).toBe('Koregaon Park');
+    expect(separate.body.order.shippingAddress.pincode).toBe('411001');
+  });
+
+  it('allows pre-dispatch COD pay-online and rejects after AWB dispatch', async () => {
+    const app = createApp();
+    const created = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'cod'
+      });
+    expect(created.status).toBe(201);
+    const orderId = created.body.order.orderId;
+
+    const payRes = await request(app).post(`/api/orders/${orderId}/pay-online`).send({});
+    expect(payRes.status).toBe(200);
+    expect(payRes.body.razorpay.orderId).toBe(orderId);
+    expect(payRes.body.razorpay.amountPaise).toBeGreaterThan(0);
+
+    const verifyRes = await request(app).post('/api/orders/verify-payment').send({ orderId });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.verified).toBe(true);
+    expect(verifyRes.body.paymentMethod).toBe('razorpay');
+
+    const cod2 = await request(app)
+      .post('/api/orders/checkout')
+      .send({
+        customer: { fullName: 'Aditi Kulkarni', phone: '9876543210', address: 'Baner Road', city: 'Pune', pincode: '411045' },
+        items: [{ id: 6304, quantity: 1 }],
+        paymentMethod: 'cod'
+      });
+    const orderId2 = cod2.body.order.orderId;
+    await request(app)
+      .patch(`/api/orders/${orderId2}/tracking`)
+      .send({ courierName: 'Delhivery', awbNumber: 'DLV112233' });
+
+    const blockedRes = await request(app).post(`/api/orders/${orderId2}/pay-online`).send({});
+    expect(blockedRes.status).toBe(400);
+  });
 });

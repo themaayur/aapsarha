@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
-const DEFAULT_TITLE = 'Aapsarha — Everyday Premium Jewelry';
+const DEFAULT_TITLE = 'Aapsarha · Everyday Premium Jewelry';
 const DEFAULT_DESCRIPTION =
-  'Shop Aapsarha Jewelry — anti-tarnish, waterproof everyday premium jewelry.';
+  'Shop Aapsarha Jewelry · anti-tarnish, waterproof everyday premium jewelry.';
 const DEFAULT_IMAGE = '/brand/hero-banner.webp';
 
 function setMetaTag(selector, attrName, attrValue, content) {

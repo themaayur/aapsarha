@@ -372,7 +372,7 @@ export function createApp() {
 
   app.post('/api/orders/checkout', (req, res) => {
     try {
-      const { customer, items, couponCode, paymentMethod, giftNote } = req.body || {};
+      const { customer, shipping, items, couponCode, paymentMethod, giftNote } = req.body || {};
 
       if (!Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Your bag is empty.' });
@@ -387,8 +387,26 @@ export function createApp() {
       if (!/^\d{6}$/.test(String(customer.pincode).trim())) {
         return res.status(400).json({ error: 'Please provide a valid 6-digit Indian pincode.' });
       }
-      if (!['razorpay', 'phonepe'].includes(paymentMethod)) {
-        return res.status(400).json({ error: 'Select a valid payment gateway (Razorpay or PhonePe).' });
+      if (!['razorpay', 'phonepe', 'cod'].includes(paymentMethod)) {
+        return res.status(400).json({ error: 'Select a valid payment method (Razorpay, PhonePe, or COD).' });
+      }
+
+      const hasShipping = shipping && typeof shipping === 'object' && ['fullName', 'phone', 'address', 'city', 'state', 'pincode']
+        .some((k) => String(shipping[k] || '').trim() !== '');
+      let shippingAddress;
+      if (hasShipping) {
+        const shipPhone = normalizePhone(shipping.phone || '');
+        if (!shipping.fullName?.trim() || shipPhone.length !== 10 || !shipping.address?.trim() || !/^\d{6}$/.test(String(shipping.pincode || '').trim())) {
+          return res.status(400).json({ error: 'Shipping full name, 10-digit phone, address, and 6-digit pincode are required.' });
+        }
+        shippingAddress = {
+          fullName: shipping.fullName.trim(),
+          phone: shipPhone,
+          address: shipping.address.trim(),
+          city: (shipping.city || '').trim(),
+          state: (shipping.state || 'Maharashtra').trim(),
+          pincode: String(shipping.pincode).trim()
+        };
       }
 
       const summary = calculateCartSummary(items, productsMap, couponCode, cleanPhone);
@@ -398,20 +416,33 @@ export function createApp() {
 
       const cleanGiftNote = sanitizeText(giftNote, 150);
       const orderId = `AAP-${202600 + orders.length + 1}`;
+      const customerPayload = {
+        fullName: customer.fullName.trim(),
+        email: (customer.email || '').trim(),
+        phone: cleanPhone,
+        address: customer.address.trim(),
+        city: (customer.city || '').trim(),
+        state: (customer.state || 'Maharashtra').trim(),
+        pincode: String(customer.pincode).trim()
+      };
+      if (!shippingAddress) {
+        shippingAddress = {
+          fullName: customerPayload.fullName,
+          phone: customerPayload.phone,
+          address: customerPayload.address,
+          city: customerPayload.city,
+          state: customerPayload.state,
+          pincode: customerPayload.pincode
+        };
+      }
       const order = {
         orderId,
-        status: 'confirmed_test_mode',
+        status: paymentMethod === 'cod' ? 'processing' : 'confirmed_test_mode',
         paymentMethod,
+        canPayOnline: paymentMethod === 'cod',
         paymentReference: `${paymentMethod.toUpperCase()}_TEST_${Date.now()}`,
-        customer: {
-          fullName: customer.fullName.trim(),
-          email: (customer.email || '').trim(),
-          phone: cleanPhone,
-          address: customer.address.trim(),
-          city: (customer.city || '').trim(),
-          state: (customer.state || 'Maharashtra').trim(),
-          pincode: String(customer.pincode).trim()
-        },
+        customer: customerPayload,
+        shippingAddress,
         giftNote: cleanGiftNote,
         tracking: {
           courierName: '',
@@ -427,6 +458,50 @@ export function createApp() {
     } catch (err) {
       res.status(err.status || 400).json({ error: err.message });
     }
+  });
+
+  app.post('/api/orders/:orderId/pay-online', (req, res) => {
+    const order = orders.find((o) => o.orderId === req.params.orderId);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (order.paymentMethod !== 'cod') {
+      return res.status(400).json({ error: 'Only Cash on Delivery orders can be paid online here.' });
+    }
+    const status = String(order.status || '').toLowerCase();
+    const preDispatchStatuses = ['pending', 'processing', 'on-hold'];
+    if (!preDispatchStatuses.includes(status) || (order.tracking && order.tracking.awbNumber)) {
+      return res.status(400).json({ error: 'Online payment is only available before dispatch.' });
+    }
+    res.json({
+      razorpay: {
+        keyId: 'rzp_test_dev',
+        razorpayOrderId: `order_dev_${Date.now()}`,
+        amountPaise: Math.round(Number(order.total || 0) * 100),
+        currency: 'INR',
+        orderId: order.orderId,
+        wcOrderId: order.orderId
+      }
+    });
+  });
+
+  app.post('/api/orders/verify-payment', (req, res) => {
+    const { orderId, wcOrderId } = req.body || {};
+    const targetId = orderId || wcOrderId;
+    const order = orders.find((o) => o.orderId === targetId);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (order.paymentMethod === 'cod') {
+      order.paymentMethod = 'razorpay';
+      order.canPayOnline = false;
+    }
+    res.json({
+      verified: true,
+      orderId: order.orderId,
+      status: order.status,
+      paymentMethod: order.paymentMethod
+    });
   });
 
   app.get('/api/orders/:orderId', (req, res) => {

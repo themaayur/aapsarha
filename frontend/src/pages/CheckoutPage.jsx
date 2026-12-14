@@ -28,7 +28,7 @@ function loadRazorpayScript() {
 
 export default function CheckoutPage() {
   usePageMeta({
-    title: 'Checkout — Aapsarha',
+    title: 'Checkout · Aapsarha',
     description: 'Complete your Aapsarha jewelry order with Razorpay or Cash on Delivery.'
   });
   const location = useLocation();
@@ -65,6 +65,15 @@ export default function CheckoutPage() {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [isGift, setIsGift] = useState(false);
   const [giftNote, setGiftNote] = useState('');
+  const [sameAsBilling, setSameAsBilling] = useState(true);
+  const [shippingForm, setShippingForm] = useState({
+    fullName: '',
+    phone: '',
+    address: '',
+    city: 'Pune',
+    state: 'Maharashtra',
+    pincode: ''
+  });
 
   const [showCheckoutLogin, setShowCheckoutLogin] = useState(false);
   useBodyScrollLock(showCheckoutLogin && !user);
@@ -326,12 +335,37 @@ export default function CheckoutPage() {
       setError('One or more items in your bag are out of stock. Please remove them to continue.');
       return;
     }
+    let shippingPayload;
+    if (!sameAsBilling) {
+      const shipPhoneDigits = shippingForm.phone.replace(/\D+/g, '').slice(-10);
+      const shipPincode = shippingForm.pincode.trim();
+      if (
+        !shippingForm.fullName.trim() ||
+        shipPhoneDigits.length !== 10 ||
+        !shippingForm.address.trim() ||
+        !shippingForm.city.trim() ||
+        !shippingForm.state.trim() ||
+        !/^\d{6}$/.test(shipPincode)
+      ) {
+        setError('Please enter a complete shipping address, 10-digit mobile number, and 6-digit pincode.');
+        return;
+      }
+      shippingPayload = {
+        fullName: shippingForm.fullName.trim(),
+        phone: shipPhoneDigits,
+        address: shippingForm.address.trim(),
+        city: shippingForm.city.trim(),
+        state: shippingForm.state.trim(),
+        pincode: shipPincode
+      };
+    }
     setError('');
     setSubmitting(true);
     const trimmedGiftNote = isGift ? giftNote.trim().slice(0, 150) : '';
     try {
       const res = await api.checkoutOrder({
         customer: form,
+        ...(shippingPayload ? { shipping: shippingPayload } : {}),
         items: items.map((i) => ({ id: i.id, quantity: i.quantity, color: i.color })),
         couponCode: couponCode || '',
         paymentMethod,
@@ -731,6 +765,88 @@ export default function CheckoutPage() {
             </label>
           </div>
 
+          <div className="pt-4 border-t border-[#E8E3D8] space-y-4">
+            <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={sameAsBilling}
+                onChange={(e) => setSameAsBilling(e.target.checked)}
+                className="w-4 h-4 accent-[#111111] rounded"
+              />
+              <span className="font-semibold text-[#111111]">
+                Shipping address is same as billing address
+              </span>
+            </label>
+
+            {!sameAsBilling && (
+              <div className="space-y-3 pt-1">
+                <h3 className="font-serif-luxury text-lg text-[#111111]">Shipping Address</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <label className="space-y-1">
+                    <span className="font-semibold">Full Name *</span>
+                    <input
+                      required
+                      value={shippingForm.fullName}
+                      onChange={(e) => setShippingForm({ ...shippingForm, fullName: e.target.value })}
+                      placeholder="Full Name"
+                      className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold">Mobile Number (10 digits) *</span>
+                    <input
+                      required
+                      value={shippingForm.phone}
+                      onChange={(e) => setShippingForm({ ...shippingForm, phone: e.target.value })}
+                      placeholder="10-digit mobile number"
+                      className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                    />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold">Street Address *</span>
+                    <input
+                      required
+                      value={shippingForm.address}
+                      onChange={(e) => setShippingForm({ ...shippingForm, address: e.target.value })}
+                      placeholder="Street address"
+                      className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold">City *</span>
+                    <input
+                      required
+                      value={shippingForm.city}
+                      onChange={(e) => setShippingForm({ ...shippingForm, city: e.target.value })}
+                      placeholder="City"
+                      className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold">State *</span>
+                    <input
+                      required
+                      value={shippingForm.state}
+                      onChange={(e) => setShippingForm({ ...shippingForm, state: e.target.value })}
+                      placeholder="State"
+                      className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                    />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold">Pincode (6 digits) *</span>
+                    <input
+                      required
+                      value={shippingForm.pincode}
+                      onChange={(e) => setShippingForm({ ...shippingForm, pincode: e.target.value })}
+                      placeholder="6-digit pincode"
+                      className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="pt-4 border-t border-[#E8E3D8] space-y-3">
             <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none">
               <input
@@ -913,7 +1029,7 @@ export default function CheckoutPage() {
               </div>
               <p className="flex items-start gap-1.5 text-[11px] text-[#6B6560] bg-[#FAF8F5] border border-[#E8E3D8] rounded-lg px-2.5 py-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#A68758] shrink-0 mt-0.5" />
-                <span>Processed in 1–2 days · Reaches you within a week based on your location.</span>
+                <span>Processed in 1 to 2 days · Reaches you within a week based on your location.</span>
               </p>
               <div className="flex justify-between text-base font-bold text-[#111111] pt-2 border-t border-[#E8E3D8]">
                 <span>Total</span>

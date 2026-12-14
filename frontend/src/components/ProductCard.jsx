@@ -30,6 +30,7 @@ export default function ProductCard({ product }) {
   const markProductNotified = useAuthStore((s) => s.markProductNotified);
   const [notifying, setNotifying] = useState(false);
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+  const [wishlistPrompt, setWishlistPrompt] = useState(false);
   const isNotified = notifiedProductIds.includes(product.id);
 
   const variationColors = (product.colors || []).filter((c) => c && c.toLowerCase() !== 'default');
@@ -52,7 +53,9 @@ export default function ProductCard({ product }) {
     const wasSaved = isSaved;
     toggleWishlist(product);
     if (!wasSaved && !user) {
-      openLoginModal?.('Sign in to save your wishlist across devices.');
+      setWishlistPrompt(true);
+    } else if (wasSaved) {
+      setWishlistPrompt(false);
     }
   };
 
@@ -146,6 +149,16 @@ export default function ProductCard({ product }) {
           )}
         </div>
       </Link>
+
+      {wishlistPrompt && !user && isSaved && (
+        <button
+          type="button"
+          onClick={() => openLoginModal?.('Sign in to save your wishlist across devices.')}
+          className="mx-3 sm:mx-4 mb-2 px-2.5 py-1.5 rounded-lg bg-[#FAF8F5] border border-[#E8E3D8] text-[11px] font-semibold text-[#111111] hover:border-[#111111] text-left transition-colors"
+        >
+          Saved! Sign in to keep wishlist →
+        </button>
+      )}
 
       <div className={`p-3 sm:p-4 pt-1 sm:pt-2 flex items-center border-t border-[#F8F6F0] gap-1.5 ${inStock ? 'justify-between' : 'justify-end'}`}>
         {inStock && (

@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/useAuthStore';
 
 export default function TrackOrderPage() {
   usePageMeta({
-    title: 'Track Your Order — Aapsarha',
+    title: 'Track Your Order · Aapsarha',
     description: 'Check live order status and delivery updates for your Aapsarha Jewelry order.'
   });
   const [searchParams] = useSearchParams();

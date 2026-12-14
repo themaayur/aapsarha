@@ -12,9 +12,9 @@ const QUICK_CATEGORIES = ['All', 'Necklace', 'Earrings', 'Chain'];
 
 export default function HomePage() {
   usePageMeta({
-    title: 'Aapsarha — Everyday Premium Jewelry',
+    title: 'Aapsarha · Everyday Premium Jewelry',
     description:
-      'Shop Aapsarha Jewelry — anti-tarnish, waterproof everyday premium jewelry crafted in stainless steel.'
+      'Shop Aapsarha Jewelry · anti-tarnish, waterproof everyday premium jewelry crafted in stainless steel.'
   });
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);

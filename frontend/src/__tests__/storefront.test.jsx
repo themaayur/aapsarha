@@ -785,7 +785,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     );
 
     await waitFor(() => {
-      expect(document.title).toBe('Victorian Bloom Locket (₹499) — Aapsarha');
+      expect(document.title).toBe('Victorian Bloom Locket (₹499) · Aapsarha');
     });
 
     // Care & Dimensions accordion
@@ -844,7 +844,7 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Restocking Soon — Get notified first/i)).toBeInTheDocument();
+      expect(screen.getByText(/Restocking Soon · Get notified first/i)).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: /Notify Me/i }));
@@ -931,11 +931,11 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     );
 
     await waitFor(() => {
-      expect(document.title).toBe('Checkout — Aapsarha');
+      expect(document.title).toBe('Checkout · Aapsarha');
     });
 
     // Delivery ETA and WhatsApp help link (with shareable bag URL) in Order Summary
-    expect(screen.getByText(/Processed in 1–2 days · Reaches you within a week based on your location\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Processed in 1 to 2 days · Reaches you within a week based on your location\./i)).toBeInTheDocument();
     const waLink = screen.getByRole('link', { name: /Need help with your order\? Chat on WhatsApp/i });
     expect(waLink.getAttribute('href')).toContain('https://wa.me/919373207697');
     expect(waLink.getAttribute('href')).toContain(encodeURIComponent('?bag='));
@@ -1176,5 +1176,147 @@ describe('Aapsarha Storefront & Cart Logic', () => {
     const aboutMain = screen.getByRole('main');
     expect(aboutMain.textContent).toMatch(/Pune, Maharashtra/i);
     expect(aboutMain.textContent).not.toMatch(/Moshi Pradhikaran|Sector 4/i);
+  });
+
+  it('shows inline wishlist prompt before LoginModal on ProductCard and generic placeholders on EventsPage', async () => {
+    const user = userEvent.setup();
+    const shopRender = render(
+      <MemoryRouter initialEntries={['/shop']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Victorian Bloom Locket')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Save Victorian Bloom Locket to wishlist/i }));
+    expect(screen.queryByRole('dialog', { name: /Sign in/i })).not.toBeInTheDocument();
+    const promptBtn = screen.getByRole('button', { name: /Saved! Sign in to keep wishlist/i });
+    expect(promptBtn).toBeInTheDocument();
+
+    await user.click(promptBtn);
+    const loginDialog = screen.getByRole('dialog', { name: /Sign in/i });
+    expect(within(loginDialog).getByText(/Sign in to save your wishlist across devices\./i)).toBeInTheDocument();
+    shopRender.unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/events']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(document.title).toBe('Pop-Up Events & Exhibitions · Aapsarha');
+    });
+    const eventsMain = screen.getByRole('main');
+    expect(within(eventsMain).getByPlaceholderText('Your full name')).toBeInTheDocument();
+    expect(within(eventsMain).getByPlaceholderText('10-digit mobile number')).toBeInTheDocument();
+    expect(within(eventsMain).queryByPlaceholderText('9876543210')).not.toBeInTheDocument();
+  });
+
+  it('supports CheckoutPage separate shipping address checkbox and sends shipping in checkout payload', async () => {
+    const user = userEvent.setup();
+    useCartStore.getState().addItem(MOCK_PRODUCTS[0], 1, 'Yellow', { openDrawer: false });
+
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    const sameCheckbox = screen.getByLabelText(/Shipping address is same as billing address/i);
+    expect(sameCheckbox).toBeChecked();
+    expect(screen.queryByRole('heading', { name: 'Shipping Address' })).not.toBeInTheDocument();
+
+    await user.click(sameCheckbox);
+    expect(sameCheckbox).not.toBeChecked();
+    const shippingHeading = screen.getByRole('heading', { name: 'Shipping Address' });
+    expect(shippingHeading).toBeInTheDocument();
+    const shippingSection = shippingHeading.parentElement;
+
+    const fullNameInputs = screen.getAllByLabelText(/Full Name \*/i);
+    const phoneInputs = screen.getAllByLabelText(/Mobile Number \(10 digits\) \*/i);
+    const addressInputs = screen.getAllByLabelText(/Street Address \*/i);
+    const pincodeInputs = screen.getAllByLabelText(/Pincode \(6 digits\) \*/i);
+
+    await user.type(fullNameInputs[0], 'Ananya Sharma');
+    await user.type(screen.getByLabelText(/Email \*/i), 'ananya@example.com');
+    await user.type(phoneInputs[0], '9876543210');
+    await user.type(addressInputs[0], '12 MG Road');
+    await user.type(pincodeInputs[0], '411001');
+
+    await user.type(within(shippingSection).getByLabelText(/Full Name \*/i), 'Riya Verma');
+    await user.type(within(shippingSection).getByLabelText(/Mobile Number \(10 digits\) \*/i), '9123456789');
+    await user.type(within(shippingSection).getByLabelText(/Street Address \*/i), '45 Linking Road');
+    await user.clear(within(shippingSection).getByLabelText(/City \*/i));
+    await user.type(within(shippingSection).getByLabelText(/City \*/i), 'Mumbai');
+    await user.clear(within(shippingSection).getByLabelText(/State \*/i));
+    await user.type(within(shippingSection).getByLabelText(/State \*/i), 'Maharashtra');
+    await user.type(within(shippingSection).getByLabelText(/Pincode \(6 digits\) \*/i), '400050');
+
+    await user.click(screen.getByLabelText(/Cash on Delivery/i));
+    await user.click(screen.getAllByRole('button', { name: /Place COD Order/i })[0]);
+
+    await waitFor(() => {
+      const checkoutCall = fetch.mock.calls.find(([url]) => String(url).includes('/orders/checkout'));
+      expect(checkoutCall).toBeTruthy();
+      const payload = JSON.parse(checkoutCall[1].body);
+      expect(payload.shipping).toEqual({
+        fullName: 'Riya Verma',
+        phone: '9123456789',
+        address: '45 Linking Road',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        pincode: '400050'
+      });
+    });
+  });
+
+  it('shows Pay Online (UPI / Card) on pre-dispatch COD orders in AccountPage and hides when dispatched or AWB present', async () => {
+    useAuthStore.setState({
+      user: { fullName: 'Meera P.', phone: '9876543210', email: 'meera@example.com' },
+      token: 'tok-123',
+      orders: [
+        {
+          orderId: 'AAP-COD-1',
+          status: 'processing',
+          paymentMethod: 'cod',
+          total: 499,
+          items: [{ title: 'Victorian Bloom Locket', quantity: 1 }],
+          tracking: {}
+        },
+        {
+          orderId: 'AAP-COD-2',
+          status: 'dispatched',
+          paymentMethod: 'cod',
+          total: 499,
+          items: [{ title: 'Victorian Bloom Locket', quantity: 1 }],
+          tracking: {}
+        },
+        {
+          orderId: 'AAP-COD-3',
+          status: 'processing',
+          paymentMethod: 'cod',
+          total: 499,
+          items: [{ title: 'Victorian Bloom Locket', quantity: 1 }],
+          tracking: { awbNumber: 'AWB123456' }
+        }
+      ]
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/account']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('AAP-COD-1')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Dispatched')).toBeInTheDocument();
+    const payButtons = screen.getAllByRole('button', { name: /Pay Online \(UPI \/ Card\)/i });
+    expect(payButtons).toHaveLength(1);
   });
 });

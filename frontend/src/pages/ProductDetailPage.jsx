@@ -13,16 +13,16 @@ import SmartImage from '../components/SmartImage';
 function getDimensionsCopy(category = '') {
   const c = String(category).toLowerCase();
   if (c.includes('necklace') || c.includes('locket') || c.includes('pendant') || c.includes('chain')) {
-    return 'Chain length: ~40–45 cm (16–18 in) with a 5 cm adjustable extender. Featherlight drape designed for solo wear or effortless layering.';
+    return 'Chain length: ~40 to 45 cm (16 to 18 in) with a 5 cm adjustable extender. Featherlight drape designed for solo wear or effortless layering.';
   }
   if (c.includes('earring') || c.includes('hoop') || c.includes('stud')) {
-    return 'Drop / hoop diameter: ~1.5–3.0 cm. Ultra-lightweight silhouette with a secure, hypoallergenic post for comfortable all-day wear.';
+    return 'Drop / hoop diameter: ~1.5 to 3.0 cm. Ultra-lightweight silhouette with a secure, hypoallergenic post for comfortable all-day wear.';
   }
   if (c.includes('bracelet') || c.includes('bangle') || c.includes('cuff')) {
-    return 'Inner circumference: ~16–19 cm with an adjustable clasp or flexible open-cuff fit suited to most wrist sizes.';
+    return 'Inner circumference: ~16 to 19 cm with an adjustable clasp or flexible open-cuff fit suited to most wrist sizes.';
   }
   if (c.includes('ring')) {
-    return 'Standard Indian sizes 12–16 (approx. 16.5–17.8 mm inner diameter) or gently adjustable open-band fit for everyday comfort.';
+    return 'Standard Indian sizes 12 to 16 (approx. 16.5 to 17.8 mm inner diameter) or gently adjustable open-band fit for everyday comfort.';
   }
   return 'Thoughtfully proportioned for everyday comfort with an adjustable fit where applicable.';
 }
@@ -102,12 +102,12 @@ export default function ProductDetailPage() {
   usePageMeta(
     product
       ? {
-          title: `${product.title} (₹${product.price}) — Aapsarha`,
+          title: `${product.title} (₹${product.price}) · Aapsarha`,
           description: product.description || undefined,
           image: product.image ? assetUrl(product.image) : undefined
         }
       : {
-          title: error ? 'Piece Not Found — Aapsarha' : undefined
+          title: error ? 'Piece Not Found · Aapsarha' : undefined
         }
   );
 
@@ -613,16 +613,16 @@ export default function ProductDetailPage() {
 
           <div className="space-y-3 pt-1">
             <div className="flex gap-3">
-              <div className="inline-flex items-center border border-[#D8D1C5] rounded-lg bg-white overflow-hidden h-12">
+              <div className="inline-flex items-center border border-[#D8D1C5] rounded-lg bg-white overflow-hidden h-12 shrink-0">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 transition-all"
+                  className="w-9 sm:w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 transition-all"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="w-10 text-center text-sm font-semibold text-[#111111] tabular-nums">
+                <span className="w-8 sm:w-10 text-center text-sm font-semibold text-[#111111] tabular-nums">
                   {quantity}
                 </span>
                 <button
@@ -630,7 +630,7 @@ export default function ProductDetailPage() {
                   aria-label="Increase quantity"
                   disabled={!inStock || quantity >= maxStock}
                   onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
-                  className="w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                  className="w-9 sm:w-10 h-full flex items-center justify-center text-[#111111] hover:bg-[#F4F1EA] active:bg-[#E8E3D8] active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -640,7 +640,7 @@ export default function ProductDetailPage() {
                 type="button"
                 disabled={!inStock}
                 onClick={handleAddToBag}
-                className="flex-1 h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all px-4 sm:px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#111111] text-[#F8F6F0] hover:bg-[#2A2825] active:scale-[0.98] transition-all px-4 sm:px-6 rounded-lg text-xs font-bold uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ShoppingBag className="w-4 h-4 shrink-0" />
                 <span>
@@ -649,7 +649,7 @@ export default function ProductDetailPage() {
                     : justAdded
                       ? 'Added to Bag ✓'
                       : cartQtyForProduct > 0
-                        ? `In Bag (${cartQtyForProduct}) · Add More`
+                        ? `In Bag (${cartQtyForProduct})`
                         : 'Add to Bag'}
                 </span>
               </button>
@@ -720,7 +720,7 @@ export default function ProductDetailPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#111111]">
                     <Bell className="w-4 h-4 text-[#C5A87E]" />
-                    <span>Restocking Soon — Get notified first</span>
+                    <span>Restocking Soon · Get notified first</span>
                   </div>
                   {!isNotified && !waitlistMessage && (
                     <button
@@ -786,7 +786,7 @@ export default function ProductDetailPage() {
                 Care & Material
               </summary>
               <p className="pt-2 leading-relaxed">
-                Crafted in {product.material || '18K PVD gold-plated 316L stainless steel'} — hypoallergenic, nickel-free, waterproof, and sweatproof. Safe for daily wear and showers; gently rinse after saltwater or chlorine, avoid direct perfume spray, and wipe dry with a soft microfiber cloth before storing in your Aapsarha pouch.
+                Crafted in {product.material || '18K PVD gold-plated 316L stainless steel'}, hypoallergenic, nickel-free, waterproof, and sweatproof. Safe for daily wear and showers; gently rinse after saltwater or chlorine, avoid direct perfume spray, and wipe dry with a soft microfiber cloth before storing in your Aapsarha pouch.
               </p>
             </details>
             <details className="border-b border-[#E8E3D8] pb-3">
@@ -794,7 +794,7 @@ export default function ProductDetailPage() {
                 Shipping & Returns
               </summary>
               <p className="pt-2 leading-relaxed">
-                ₹89 flat delivery across India (free on ₹649+). Processed within 1–3 business days; estimated delivery 3–7 business days. 48-hour damaged-on-arrival replacement with unboxing video.
+                ₹89 flat delivery across India (free on ₹649+). Processed within 1 to 3 business days; estimated delivery 3 to 7 business days. 48-hour damaged-on-arrival replacement with unboxing video.
               </p>
             </details>
           </div>

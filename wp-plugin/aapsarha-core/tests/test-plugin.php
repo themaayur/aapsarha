@@ -107,14 +107,27 @@ class MockOrder {
     public $status = 'pending';
     public $payment_method = '';
     public $billing = [];
+    public $shipping_addr = [];
     public $meta = [];
     public $notes = [];
+    public $payment_method_title = '';
+    public $paid = false;
+    public $transaction_id = '';
     public function add_product($p, $q) { $this->items[] = ['p' => $p, 'q' => $q]; }
-    public function set_address($addr, $type) { if ($type === 'billing') $this->billing = $addr; }
+    public function set_address($addr, $type) {
+        if ($type === 'billing') $this->billing = $addr;
+        if ($type === 'shipping') $this->shipping_addr = $addr;
+    }
     public function add_item($item) { if ($item instanceof WC_Order_Item_Shipping) $this->shipping = (float) $item->total; }
     public function apply_coupon($code) { if ($code === 'SPECIAL50' || $code === 'AAPSARHA10') $this->discount = 50; }
     public function set_payment_method($m) { $this->payment_method = $m; }
-    public function set_payment_method_title($t) {}
+    public function set_payment_method_title($t) { $this->payment_method_title = $t; }
+    public function is_paid() { return $this->paid; }
+    public function payment_complete($tx_id = '') {
+        $this->paid = true;
+        $this->transaction_id = $tx_id;
+        if ($this->status === 'pending') $this->status = 'processing';
+    }
     public function calculate_totals() {}
     public function update_status($s, $note = '') { $this->status = $s; }
     public function update_meta_data($k, $v) { $this->meta[$k] = $v; }
@@ -142,8 +155,14 @@ class MockOrder {
 }
 
 $GLOBALS['__filters'] = [];
+$GLOBALS['__actions'] = [];
+$GLOBALS['__post_statuses'] = [];
 $GLOBALS['__is_logged_in'] = false;
-function add_action($hook, $cb, $prio = 10) { if ($hook === 'rest_api_init' && $prio === 10) $cb(); }
+function add_action($hook, $cb, $prio = 10) {
+    $GLOBALS['__actions'][$hook][] = $cb;
+    if ($hook === 'rest_api_init' && $prio === 10) $cb();
+}
+function register_post_status($status, $args = []) { $GLOBALS['__post_statuses'][$status] = $args; }
 function remove_action($hook, $cb, $prio = 10) { return true; }
 function add_filter($hook, $cb, $prio = 10, $accepted_args = 1) { $GLOBALS['__filters'][$hook][] = $cb; }
 function is_user_logged_in() { return !empty($GLOBALS['__is_logged_in']); }
@@ -210,6 +229,17 @@ function wp_nonce_field($action = -1, $name = '_wpnonce', $referer = true, $disp
 function current_user_can($cap) { return true; }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($url) { return htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8'); }
+function wp_json_encode($data) { return json_encode($data); }
+$GLOBALS['__mock_remote_post'] = null;
+function wp_remote_post($url, $args = []) {
+    if (is_callable($GLOBALS['__mock_remote_post'])) {
+        return call_user_func($GLOBALS['__mock_remote_post'], $url, $args);
+    }
+    return ['response' => ['code' => 200], 'body' => json_encode(['id' => 'order_rzp_mock_123'])];
+}
+function wp_remote_retrieve_response_code($res) { return $res['response']['code'] ?? 200; }
+function wp_remote_retrieve_body($res) { return $res['body'] ?? ''; }
 function checked($checked, $current = true, $display = true) {
     $res = ((bool) $checked === (bool) $current) ? 'checked="checked"' : '';
     if ($display) echo $res;
@@ -332,7 +362,7 @@ $otp_code = $m[1] ?? '';
 assert_true(strlen($otp_code) === 6, 'emails 6-digit OTP code');
 assert_true(in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with noreply From header');
 assert_true(in_array('Reply-To: Aapsarha Support <support@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with Reply-To header');
-assert_true(in_array('Content-Type: text/plain; charset=UTF-8', (array) $last_mail[3], true), 'sends OTP email with UTF-8 Content-Type header');
+assert_true(in_array('Content-Type: text/html; charset=UTF-8', (array) $last_mail[3], true), 'sends OTP email with UTF-8 HTML Content-Type header');
 
 $cooldown_err = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
     'fullName' => 'Aditi Kulkarni',
@@ -699,4 +729,211 @@ assert_true(
     'clears OTP cooldown transient after wp_mail failure so immediate retry succeeds'
 );
 
-echo "ALL 54 PHP PLUGIN TESTS PASSED\n";
+// 18. Branded HTML emails without unnecessary dashes & WooCommerce email filters
+$last_otp_mail = end($GLOBALS['__mails']);
+assert_true(
+    strpos($last_otp_mail[2], 'Verification Code:') !== false
+    && strpos($last_otp_mail[2], '#F8F6F0') !== false
+    && strpos($last_otp_mail[2], '#C5A87E') !== false
+    && strpos($last_otp_mail[2], '—') === false
+    && in_array('Content-Type: text/html; charset=UTF-8', $last_otp_mail[3], true),
+    'OTP email uses branded HTML template with Verification Code and no em-dashes'
+);
+
+$GLOBALS['__options']['aapsarha_stock_waitlist'] = [
+    '6322' => [['type' => 'email', 'contact' => 'waitlist@example.com']],
+];
+$GLOBALS['__mails'] = [];
+aapsarha_notify_stock_waitlist(6322, 'instock');
+$waitlist_mail = end($GLOBALS['__mails']);
+assert_true(
+    strpos($waitlist_mail[1], '—') === false
+    && strpos($waitlist_mail[2], 'Bloom Charm Necklace') !== false
+    && strpos($waitlist_mail[2], '#F8F6F0') !== false
+    && in_array('Content-Type: text/html; charset=UTF-8', $waitlist_mail[3], true),
+    'Waitlist restock email uses branded HTML template without em-dashes'
+);
+
+$GLOBALS['__mails'] = [];
+$inq_res = aapsarha_rest_submit_event_inquiry(new WP_REST_Request([], [
+    'organizerName' => 'Meera Joshi',
+    'phone'         => '9876501234',
+    'venueCity'     => 'Kothrud, Pune',
+    'contactEmail'  => 'meera@example.com',
+]));
+$inq_mail = end($GLOBALS['__mails']);
+assert_true(
+    !is_wp_error($inq_res)
+    && strpos($inq_mail[2], 'Meera Joshi') !== false
+    && strpos($inq_mail[2], '#F8F6F0') !== false
+    && in_array('Content-Type: text/html; charset=UTF-8', $inq_mail[3], true),
+    'Event inquiry email uses branded HTML template'
+);
+
+$wc_css = '';
+foreach ($GLOBALS['__filters']['woocommerce_email_styles'] ?? [] as $cb) {
+    $wc_css = $cb($wc_css, null);
+}
+assert_true(
+    strpos($wc_css, '#F8F6F0') !== false && strpos($wc_css, '#C5A87E') !== false,
+    'WooCommerce email styles filter applies Aapsarha palette'
+);
+$wc_from = 'Aapsarha API';
+foreach ($GLOBALS['__filters']['woocommerce_email_from_name'] ?? [] as $cb) {
+    $wc_from = $cb($wc_from);
+}
+assert_true($wc_from === 'Aapsarha', 'replaces Aapsarha API fallback with Aapsarha in email filters');
+
+// 19. wc-dispatched status registration
+foreach ($GLOBALS['__actions']['init'] ?? [] as $cb) {
+    $cb();
+}
+assert_true(
+    isset($GLOBALS['__post_statuses']['wc-dispatched'])
+    && $GLOBALS['__post_statuses']['wc-dispatched']['label'] === 'Dispatched',
+    'registers wc-dispatched post status on init'
+);
+$wc_statuses = ['wc-pending' => 'Pending payment', 'wc-processing' => 'Processing', 'wc-completed' => 'Completed'];
+foreach ($GLOBALS['__filters']['wc_order_statuses'] ?? [] as $cb) {
+    $wc_statuses = $cb($wc_statuses);
+}
+assert_true(
+    ($wc_statuses['wc-dispatched'] ?? '') === 'Dispatched',
+    'registers wc-dispatched in wc_order_statuses filter'
+);
+
+// 20. Pre-dispatch COD pay-online, verify-payment COD->Razorpay, and canPayOnline
+$GLOBALS['__options']['aapsarha_razorpay_key_id'] = 'rzp_test_key';
+$GLOBALS['__options']['aapsarha_razorpay_key_secret'] = 'rzp_test_secret';
+
+$cod_order = new MockOrder();
+$cod_order->id = 9101;
+$cod_order->status = 'processing';
+$cod_order->payment_method = 'cod';
+$cod_order->billing = ['phone' => '9876543210'];
+$cod_order->items = [['p' => $GLOBALS['__products'][6322], 'q' => 1]];
+$GLOBALS['__mock_orders'][9101] = $cod_order;
+
+$dispatched_order = new MockOrder();
+$dispatched_order->id = 9102;
+$dispatched_order->status = 'dispatched';
+$dispatched_order->payment_method = 'cod';
+$dispatched_order->billing = ['phone' => '9876543210'];
+$GLOBALS['__mock_orders'][9102] = $dispatched_order;
+
+$awb_order = new MockOrder();
+$awb_order->id = 9103;
+$awb_order->status = 'processing';
+$awb_order->payment_method = 'cod';
+$awb_order->billing = ['phone' => '9876543210'];
+$awb_order->meta['_aapsarha_awb_number'] = 'DLV12345';
+$GLOBALS['__mock_orders'][9103] = $awb_order;
+
+$auth_headers = ['Authorization' => 'Bearer ' . $token];
+
+$unauth_pay = aapsarha_rest_pay_cod_order_online(new WP_REST_Request(['order_id' => '9101'], []));
+assert_true(is_wp_error($unauth_pay) && $unauth_pay->code === 'unauthorized', 'pay-online requires customer auth');
+
+$disp_pay = aapsarha_rest_pay_cod_order_online(new WP_REST_Request(['order_id' => '9102'], [], '', $auth_headers));
+assert_true(is_wp_error($disp_pay) && ($disp_pay->data['status'] ?? 0) === 400, 'pay-online rejects dispatched order');
+
+$awb_pay = aapsarha_rest_pay_cod_order_online(new WP_REST_Request(['order_id' => '9103'], [], '', $auth_headers));
+assert_true(is_wp_error($awb_pay) && ($awb_pay->data['status'] ?? 0) === 400, 'pay-online rejects order with AWB set');
+
+$ok_pay = aapsarha_rest_pay_cod_order_online(new WP_REST_Request(['order_id' => '9101'], [], '', $auth_headers));
+assert_true(
+    !is_wp_error($ok_pay)
+    && ($ok_pay->data['razorpay']['razorpayOrderId'] ?? '') === 'order_rzp_mock_123'
+    && ($ok_pay->data['razorpay']['amountPaise'] ?? 0) === 49900
+    && ($ok_pay->data['razorpay']['wcOrderId'] ?? 0) === 9101,
+    'pay-online creates Razorpay order for pre-dispatch COD order'
+);
+
+$GLOBALS['__mock_wc_orders'] = [$cod_order, $dispatched_order, $awb_order];
+$cust_orders = aapsarha_rest_get_customer_orders(new WP_REST_Request(['phone' => '9876543210'], [], '', $auth_headers));
+assert_true(
+    $cust_orders->data['orders'][0]['canPayOnline'] === true
+    && $cust_orders->data['orders'][1]['canPayOnline'] === false
+    && $cust_orders->data['orders'][2]['canPayOnline'] === false,
+    'get_customer_orders sets canPayOnline accurately'
+);
+
+$rzp_sig = hash_hmac('sha256', 'order_rzp_mock_123|pay_mock_999', 'rzp_test_secret');
+$verify_cod = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9101,
+    'razorpayOrderId'   => 'order_rzp_mock_123',
+    'razorpayPaymentId' => 'pay_mock_999',
+    'razorpaySignature' => $rzp_sig,
+]));
+assert_true(
+    !is_wp_error($verify_cod)
+    && $verify_cod->data['verified'] === true
+    && $cod_order->payment_method === 'razorpay'
+    && $cod_order->payment_method_title === 'Razorpay (UPI / Cards / NetBanking)'
+    && in_array('Customer completed online Razorpay payment for COD order', $cod_order->notes, true),
+    'verify_payment converts COD order to Razorpay and adds order note'
+);
+
+// 21. Admin gift note visibility in meta box, after billing, and orders column
+$gift_order = new MockOrder();
+$gift_order->id = 9104;
+$gift_order->meta['_aapsarha_gift_note'] = 'Happy Birthday Diya!';
+
+ob_start();
+aapsarha_render_order_tracking_meta_box($gift_order);
+$meta_box_with_note = ob_get_clean();
+
+ob_start();
+aapsarha_render_order_tracking_meta_box(new MockOrder());
+$meta_box_empty = ob_get_clean();
+
+ob_start();
+aapsarha_render_admin_gift_note_after_billing($gift_order);
+$after_billing_html = ob_get_clean();
+
+$cols = aapsarha_add_gift_note_order_column(['order_number' => 'Order']);
+ob_start();
+aapsarha_render_gift_note_order_column('aapsarha_gift_note', $gift_order);
+$col_html = ob_get_clean();
+
+assert_true(
+    strpos($meta_box_with_note, 'Happy Birthday Diya!') !== false
+    && strpos($meta_box_empty, 'No gift note') !== false
+    && strpos($after_billing_html, 'Happy Birthday Diya!') !== false
+    && ($cols['aapsarha_gift_note'] ?? '') === 'Gift Note'
+    && strpos($col_html, 'Happy Birthday Diya!') !== false,
+    'Admin gift note is visible in meta box, after billing address, and orders column'
+);
+
+// 22. Separate shipping address on checkout
+$GLOBALS['__transients'] = [];
+$GLOBALS['__options']['aapsarha_cod_enabled'] = '1';
+$GLOBALS['__last_saved_order'] = null;
+$mirror_checkout = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer'      => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'city' => 'Pune', 'state' => 'MH', 'pincode' => '411045'],
+    'items'         => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+]));
+assert_true(
+    !is_wp_error($mirror_checkout)
+    && $GLOBALS['__last_saved_order']->shipping_addr['address_1'] === 'Baner Road'
+    && $GLOBALS['__last_saved_order']->shipping_addr['postcode'] === '411045',
+    'mirrors billing address to shipping when shipping is omitted'
+);
+
+$sep_checkout = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer'      => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'city' => 'Pune', 'state' => 'MH', 'pincode' => '411045'],
+    'shipping'      => ['fullName' => 'Riya Sharma', 'phone' => '9876509876', 'address' => 'Koregaon Park', 'city' => 'Pune', 'state' => 'MH', 'pincode' => '411001'],
+    'items'         => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+]));
+assert_true(
+    !is_wp_error($sep_checkout)
+    && $GLOBALS['__last_saved_order']->billing['address_1'] === 'Baner Road'
+    && $GLOBALS['__last_saved_order']->shipping_addr['first_name'] === 'Riya'
+    && $GLOBALS['__last_saved_order']->shipping_addr['address_1'] === 'Koregaon Park'
+    && $GLOBALS['__last_saved_order']->shipping_addr['postcode'] === '411001',
+    'sets separate shipping address when provided'
+);
+
+echo "ALL PHP PLUGIN TESTS PASSED\n";

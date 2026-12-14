@@ -20,8 +20,8 @@ const SORT_OPTIONS = [
 const PRICE_RANGES = [
   { value: '', label: 'All Prices' },
   { value: 'under-299', label: 'Under ₹299', min: 0, max: 299 },
-  { value: '300-499', label: '₹300 – ₹499', min: 300, max: 499 },
-  { value: '500-799', label: '₹500 – ₹799', min: 500, max: 799 },
+  { value: '300-499', label: '₹300 to ₹499', min: 300, max: 499 },
+  { value: '500-799', label: '₹500 to ₹799', min: 500, max: 799 },
   { value: '800-plus', label: '₹800+', min: 800, max: Infinity }
 ];
 
@@ -50,7 +50,7 @@ export default function ShopPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   useBodyScrollLock(drawerOpen);
   usePageMeta({
-    title: category && category !== 'All' ? `${category} — Shop Aapsarha` : 'Shop All Jewelry — Aapsarha',
+    title: category && category !== 'All' ? `${category} · Shop Aapsarha` : 'Shop All Jewelry · Aapsarha',
     description:
       'Explore Aapsarha anti-tarnish, waterproof necklaces, earrings, chains, hoops, and tops.'
   });
