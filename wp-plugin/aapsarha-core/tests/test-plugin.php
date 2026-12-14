@@ -734,7 +734,7 @@ $last_otp_mail = end($GLOBALS['__mails']);
 assert_true(
     strpos($last_otp_mail[1], 'is your Aapsarha verification code') !== false
     && strpos($last_otp_mail[2], 'Verification Code') !== false
-    && strpos($last_otp_mail[2], 'logo-text-black.png') !== false
+    && strpos($last_otp_mail[2], 'logo-email.png') !== false
     && strpos($last_otp_mail[2], '#F8F6F0') !== false
     && strpos($last_otp_mail[2], '#C5A87E') !== false
     && strpos($last_otp_mail[2], '—') === false

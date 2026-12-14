@@ -354,13 +354,21 @@ add_action('rest_api_init', function () {
 if (function_exists('add_filter')) {
     add_filter('wc_order_statuses', 'aapsarha_register_dispatched_order_status');
     add_filter('woocommerce_email_styles', 'aapsarha_wc_email_styles', 20, 2);
-    add_filter('woocommerce_email_header', 'aapsarha_wc_email_header', 20, 2);
-    add_filter('woocommerce_email_footer', 'aapsarha_wc_email_footer', 5, 1);
+    add_action('woocommerce_email', 'aapsarha_wc_override_email_chrome', 20);
     add_filter('woocommerce_email_from_name', 'aapsarha_wc_email_brand_replace', 20);
     add_filter('woocommerce_email_footer_text', 'aapsarha_wc_email_footer_text', 20);
     add_filter('woocommerce_email_format_string', 'aapsarha_wc_email_brand_replace', 20);
     add_action('woocommerce_email_after_order_table', 'aapsarha_wc_email_order_extras', 15, 4);
     add_action('woocommerce_order_status_dispatched', 'aapsarha_send_order_dispatched_email', 20, 2);
+}
+
+function aapsarha_wc_override_email_chrome($mailer) {
+    if ($mailer && function_exists('remove_action') && function_exists('add_action')) {
+        remove_action('woocommerce_email_header', [$mailer, 'email_header'], 10);
+        remove_action('woocommerce_email_footer', [$mailer, 'email_footer'], 10);
+        add_action('woocommerce_email_header', 'aapsarha_wc_custom_email_header', 10, 2);
+        add_action('woocommerce_email_footer', 'aapsarha_wc_custom_email_footer', 10, 1);
+    }
 }
 
 function aapsarha_register_dispatched_order_status($statuses) {
@@ -402,35 +410,39 @@ function aapsarha_email_btn($url, $label, $variant = 'primary') {
     $safe_url = function_exists('esc_url') ? esc_url($url) : esc_attr($url);
     $safe_label = esc_html($label);
     $style = $variant === 'secondary'
-        ? 'display:inline-block;background-color:#FFFFFF;color:#111111;border:1px solid #111111;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 8px 8px 0;'
-        : 'display:inline-block;background-color:#111111;color:#F8F6F0;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 8px 8px 0;';
-    return '<a href="' . $safe_url . '" style="' . $style . '">' . $safe_label . '</a>';
+        ? 'display:inline-block;background-color:#FFFFFF;color:#111111;border:1px solid #111111;text-decoration:none;padding:10px 15px;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 6px 6px 0;'
+        : 'display:inline-block;background-color:#111111;color:#F8F6F0;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 6px 6px 0;';
+    return '<a class="aapsarha-btn aapsarha-btn-' . esc_attr($variant) . '" href="' . $safe_url . '" style="' . $style . '">' . $safe_label . '</a>';
 }
 
 function aapsarha_wrap_branded_email($heading, $body_html, $kicker = '') {
     $safe_heading = esc_html(aapsarha_wc_email_brand_replace((string) $heading));
     $front = aapsarha_storefront_base_url();
-    $logo_url = function_exists('esc_url') ? esc_url($front . '/brand/logo-text-black.png') : esc_attr($front . '/brand/logo-text-black.png');
+    $logo_url = function_exists('esc_url') ? esc_url($front . '/brand/logo-email.png') : esc_attr($front . '/brand/logo-email.png');
     $kicker_html = $kicker !== ''
-        ? '<p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#A68758;">' . esc_html($kicker) . '</p>'
+        ? '<p style="margin:0 0 4px;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#A68758;">' . esc_html($kicker) . '</p>'
         : '';
 
     return '<!DOCTYPE html>'
-        . '<html lang="en"><head><meta charset="UTF-8" /></head>'
-        . '<body style="margin:0;padding:0;background-color:#F8F6F0;color:#111111;font-family:\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
-        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8F6F0;padding:32px 16px;">'
+        . '<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" />'
+        . '<meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" />'
+        . '<style>'
+        . '@media only screen and (max-width:480px){.aap-pad{padding:16px 14px !important;}.aap-h1{font-size:19px !important;}}'
+        . '</style></head>'
+        . '<body style="margin:0;padding:0;background-color:transparent;color:#111111;font-family:\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F8F6F0;padding:16px 10px;">'
         . '<tr><td align="center">'
-        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E8E3D8;border-radius:12px;overflow:hidden;">'
-        . '<tr><td style="padding:22px 28px 16px;border-bottom:2px solid #C5A87E;text-align:center;background-color:#FFFFFF;">'
-        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:32px;width:auto;display:inline-block;border:0;" />'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E8E3D8;border-radius:12px;overflow:hidden;">'
+        . '<tr><td style="padding:16px 18px 12px;border-bottom:2px solid #C5A87E;text-align:center;background-color:#FFFFFF;">'
+        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:30px;width:auto;display:inline-block;border:0;border-radius:6px;background-color:#FFFFFF;" />'
         . '</td></tr>'
-        . '<tr><td style="padding:28px;color:#111111;font-size:14px;line-height:1.6;">'
+        . '<tr><td class="aap-pad" style="padding:20px 18px;color:#111111;font-size:13px;line-height:1.55;">'
         . $kicker_html
-        . '<h1 style="margin:0 0 14px;font-family:\'Playfair Display\',Georgia,\'Times New Roman\',serif;font-size:24px;font-weight:500;line-height:1.25;color:#111111;">' . $safe_heading . '</h1>'
+        . '<h1 class="aap-h1" style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,\'Times New Roman\',serif;font-size:20px;font-weight:500;line-height:1.25;color:#111111;">' . $safe_heading . '</h1>'
         . $body_html
         . '</td></tr>'
-        . '<tr><td style="padding:18px 28px;background-color:#F8F6F0;border-top:1px solid #E8E3D8;text-align:center;font-size:12px;color:#6B6560;">'
-        . '<div style="margin-bottom:8px;">Aapsarha &middot; Everyday Premium Jewelry</div>'
+        . '<tr><td style="padding:14px 18px;background-color:#F8F6F0;border-top:1px solid #E8E3D8;text-align:center;font-size:11px;color:#6B6560;">'
+        . '<div style="margin-bottom:6px;">Aapsarha &middot; Everyday Premium Jewelry</div>'
         . '<div>Questions? <a href="mailto:support@aapsarha.com" style="color:#111111;text-decoration:none;font-weight:600;">support@aapsarha.com</a> &middot; <a href="' . esc_attr($front) . '" style="color:#111111;text-decoration:none;font-weight:600;">aapsarha.com</a></div>'
         . '</td></tr>'
         . '</table>'
@@ -440,30 +452,48 @@ function aapsarha_wrap_branded_email($heading, $body_html, $kicker = '') {
 
 function aapsarha_wc_email_styles($css, $email = null) {
     $custom = "\n"
-        . "body, #wrapper { background-color: #F8F6F0 !important; color: #111111 !important; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; }\n"
-        . "#template_container { background-color: #FFFFFF !important; border: 1px solid #E8E3D8 !important; border-radius: 12px !important; box-shadow: none !important; }\n"
-        . "#template_header { background-color: #FFFFFF !important; color: #111111 !important; border-bottom: 2px solid #C5A87E !important; }\n"
-        . "#template_header h1, #body_content h2, #body_content h3 { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important; color: #111111 !important; }\n"
+        . "body, #wrapper { background-color: #F8F6F0 !important; color: #111111 !important; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; padding: 16px 10px !important; }\n"
+        . "#template_container { max-width: 540px !important; background-color: #FFFFFF !important; border: 1px solid #E8E3D8 !important; border-radius: 12px !important; box-shadow: none !important; overflow: hidden !important; }\n"
+        . "#template_header { border-bottom: 2px solid #C5A87E !important; }\n"
         . "#body_content { background-color: #FFFFFF !important; color: #111111 !important; }\n"
-        . "#body_content_inner { color: #111111 !important; font-size: 14px !important; line-height: 1.6 !important; }\n"
-        . "#template_footer td { color: #6B6560 !important; }\n";
+        . "#body_content_inner { color: #111111 !important; font-size: 13px !important; line-height: 1.55 !important; padding: 18px 16px !important; }\n"
+        . "#body_content h2, #body_content h3 { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important; color: #111111 !important; font-size: 16px !important; }\n"
+        . "#body_content_inner a.aapsarha-btn-primary { background-color: #111111 !important; color: #F8F6F0 !important; }\n"
+        . "#body_content_inner a.aapsarha-btn-secondary { background-color: #FFFFFF !important; color: #111111 !important; border: 1px solid #111111 !important; }\n";
     return (string) $css . $custom;
 }
 
-function aapsarha_wc_email_header($email_heading, $email = null) {
-    $clean_heading = aapsarha_wc_email_brand_replace((string) $email_heading);
+function aapsarha_wc_custom_email_header($email_heading, $email = null) {
+    $clean_heading = esc_html(aapsarha_wc_email_brand_replace((string) $email_heading));
     $front = aapsarha_storefront_base_url();
-    $logo_url = function_exists('esc_url') ? esc_url($front . '/brand/logo-text-black.png') : esc_attr($front . '/brand/logo-text-black.png');
-    echo '<div style="margin:0 0 12px;text-align:center;"><img src="' . $logo_url . '" alt="Aapsarha" style="height:28px;width:auto;display:inline-block;border:0;" /></div>';
-    return $clean_heading;
+    $logo_url = function_exists('esc_url') ? esc_url($front . '/brand/logo-email.png') : esc_attr($front . '/brand/logo-email.png');
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></head>'
+        . '<body style="margin:0;padding:0;background-color:transparent;">'
+        . '<div id="wrapper" style="background-color:#F8F6F0;padding:16px 10px;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">'
+        . '<table id="template_container" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E8E3D8;border-radius:12px;overflow:hidden;">'
+        . '<tr><td style="padding:16px 18px 12px;border-bottom:2px solid #C5A87E;text-align:center;background-color:#FFFFFF;">'
+        . '<img src="' . $logo_url . '" alt="Aapsarha" style="height:30px;width:auto;display:inline-block;border:0;border-radius:6px;background-color:#FFFFFF;" />'
+        . '</td></tr>'
+        . '<tr><td id="body_content" style="padding:18px 16px;background-color:#FFFFFF;">'
+        . '<h1 style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,\'Times New Roman\',serif;font-size:20px;font-weight:500;line-height:1.25;color:#111111;">' . $clean_heading . '</h1>'
+        . '<div id="body_content_inner" style="color:#111111;font-size:13px;line-height:1.55;">';
+}
+
+function aapsarha_wc_custom_email_footer($email = null) {
+    $front = aapsarha_storefront_base_url();
+    echo '</div></td></tr>'
+        . '<tr><td style="padding:14px 18px;background-color:#F8F6F0;border-top:1px solid #E8E3D8;text-align:center;font-size:11px;color:#6B6560;">'
+        . '<div style="margin-bottom:6px;">Aapsarha &middot; Everyday Premium Jewelry</div>'
+        . '<div>Questions? <a href="mailto:support@aapsarha.com" style="color:#111111;text-decoration:none;font-weight:600;">support@aapsarha.com</a> &middot; <a href="' . esc_attr($front) . '" style="color:#111111;text-decoration:none;font-weight:600;">aapsarha.com</a></div>'
+        . '</td></tr></table></td></tr></table></div></body></html>';
+}
+
+function aapsarha_wc_email_header($email_heading, $email = null) {
+    return aapsarha_wc_email_brand_replace((string) $email_heading);
 }
 
 function aapsarha_wc_email_footer($email = null) {
-    $front = aapsarha_storefront_base_url();
-    echo '<div style="margin:14px 0 0;font-size:12px;color:#6B6560;text-align:center;">'
-        . '<div style="margin-bottom:8px;">Aapsarha &middot; Everyday Premium Jewelry</div>'
-        . '<div>Questions? <a href="mailto:support@aapsarha.com" style="color:#111111;text-decoration:none;font-weight:600;">support@aapsarha.com</a> &middot; <a href="' . esc_attr($front) . '" style="color:#111111;text-decoration:none;font-weight:600;">aapsarha.com</a></div>'
-        . '</div>';
     return '';
 }
 
