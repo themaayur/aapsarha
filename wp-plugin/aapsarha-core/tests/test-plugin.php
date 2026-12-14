@@ -357,7 +357,7 @@ $otp_send_res = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
 ]));
 assert_true($otp_send_res->data['sent'] === true, 'sends 6-digit OTP to email');
 $last_mail = end($GLOBALS['__mails']);
-preg_match('/Verification Code:\s*(\d{6})/', $last_mail[1], $m);
+preg_match('/(\d{6})/', $last_mail[1], $m);
 $otp_code = $m[1] ?? '';
 assert_true(strlen($otp_code) === 6, 'emails 6-digit OTP code');
 assert_true(in_array('From: Aapsarha <noreply@aapsarha.com>', (array) $last_mail[3], true), 'sends OTP email with noreply From header');
@@ -732,12 +732,14 @@ assert_true(
 // 18. Branded HTML emails without unnecessary dashes & WooCommerce email filters
 $last_otp_mail = end($GLOBALS['__mails']);
 assert_true(
-    strpos($last_otp_mail[2], 'Verification Code:') !== false
+    strpos($last_otp_mail[1], 'is your Aapsarha verification code') !== false
+    && strpos($last_otp_mail[2], 'Verification Code') !== false
+    && strpos($last_otp_mail[2], 'logo-text-black.png') !== false
     && strpos($last_otp_mail[2], '#F8F6F0') !== false
     && strpos($last_otp_mail[2], '#C5A87E') !== false
     && strpos($last_otp_mail[2], '—') === false
     && in_array('Content-Type: text/html; charset=UTF-8', $last_otp_mail[3], true),
-    'OTP email uses branded HTML template with Verification Code and no em-dashes'
+    'OTP email uses branded HTML template with Verification Code, header logo, and no em-dashes'
 );
 
 $GLOBALS['__options']['aapsarha_stock_waitlist'] = [
