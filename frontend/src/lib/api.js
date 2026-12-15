@@ -1,10 +1,7 @@
 const PROD_API_FALLBACK = 'https://api.aapsarha.com/wp-json/aapsarha/v1';
-const rawApiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const isLiveStorefrontHost =
-  typeof window !== 'undefined' &&
-  /^(www\.)?aapsarha\.com$/i.test(window.location.hostname || '');
+const rawApiBase = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? PROD_API_FALLBACK : 'http://localhost:5000/api');
 const isLocalTarget = /^https?:\/\/(localhost|127\.0\.0\.1|[^/]+\.local)(:|\/|$)/i.test(rawApiBase);
-const API_BASE = isLiveStorefrontHost && isLocalTarget ? PROD_API_FALLBACK : rawApiBase;
+const API_BASE = import.meta.env.PROD && isLocalTarget ? PROD_API_FALLBACK : rawApiBase;
 const STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true';
 const BASE_URL = import.meta.env.BASE_URL || '/';
 

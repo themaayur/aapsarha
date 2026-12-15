@@ -506,7 +506,7 @@ function aapsarha_email_head_tags($extra_css = '') {
         . "@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');"
         . ':root { color-scheme: light only; supported-color-schemes: light only; }'
         . "body { margin: 0; padding: 0; background-color: #F8F6F0; color: #111111; font-family: 'Plus Jakarta Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; }"
-        . '@media only screen and (max-width:480px){.aap-pad{padding:18px 16px !important;}.aap-h1{font-size:21px !important;}.aap-meta-col{display:block !important;width:100% !important;padding:0 0 8px 0 !important;}.aap-addr-col{display:block !important;width:100% !important;padding:0 0 12px 0 !important;}}'
+        . '@media only screen and (max-width:480px){.aap-pad{padding:18px 16px !important;}.aap-h1{font-size:20px !important;}.aap-meta-col{display:block !important;width:100% !important;padding:0 0 8px 0 !important;}.aap-addr-col{display:block !important;width:100% !important;padding:0 0 12px 0 !important;}}'
         . $extra_css
         . '</style>';
 }
@@ -540,7 +540,7 @@ function aapsarha_wrap_branded_email($heading, $body_html, $kicker = '') {
         . '</td></tr>'
         . '<tr><td class="aap-pad" style="padding:24px 24px 20px;background-color:#FFFFFF;color:#111111;font-family:\'Plus Jakarta Sans\',Roboto,-apple-system,BlinkMacSystemFont,\'Segoe UI\',Arial,sans-serif;font-size:14px;line-height:1.55;">'
         . $kicker_html
-        . '<h1 class="aap-h1" style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,serif;font-size:24px;font-weight:600;letter-spacing:-0.01em;line-height:1.25;color:#111111;">' . $safe_heading . '</h1>'
+        . '<h1 class="aap-h1" style="margin:0 0 12px;font-family:\'Playfair Display\',Georgia,serif;font-size:23px;font-weight:500;line-height:1.25;color:#111111;">' . $safe_heading . '</h1>'
         . $clean_body
         . '</td></tr>'
         . aapsarha_email_footer_html($front)
