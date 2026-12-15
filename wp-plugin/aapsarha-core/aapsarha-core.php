@@ -369,6 +369,34 @@ if (function_exists('add_filter')) {
     add_filter('woocommerce_email_subject_new_order', 'aapsarha_wc_subject_admin_new_order', 20, 2);
     add_filter('woocommerce_email_heading_customer_on_hold_order', 'aapsarha_wc_cod_on_hold_heading', 20, 2);
     add_action('woocommerce_order_status_dispatched', 'aapsarha_send_order_dispatched_email', 20, 2);
+    add_action('template_redirect', 'aapsarha_redirect_api_frontend_to_storefront', 1);
+}
+
+function aapsarha_redirect_api_frontend_to_storefront() {
+    if (
+        (function_exists('is_admin') && is_admin())
+        || (function_exists('wp_doing_ajax') && wp_doing_ajax())
+        || (function_exists('wp_doing_cron') && wp_doing_cron())
+        || (defined('REST_REQUEST') && REST_REQUEST)
+        || (defined('WP_CLI') && WP_CLI)
+    ) {
+        return;
+    }
+    $uri = $_SERVER['REQUEST_URI'] ?? '/';
+    if (
+        strpos($uri, '/wp-json') === 0
+        || strpos($uri, '/wp-admin') === 0
+        || strpos($uri, '/wp-login.php') === 0
+        || strpos($uri, '/wp-content') === 0
+        || strpos($uri, '/wp-includes') === 0
+    ) {
+        return;
+    }
+    $target = aapsarha_storefront_base_url();
+    if ($target && function_exists('wp_redirect')) {
+        wp_redirect($target, 302);
+        exit;
+    }
 }
 
 function aapsarha_wc_override_email_chrome($mailer) {

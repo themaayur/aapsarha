@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, MapPin, Phone, CheckCircle2, ArrowDown } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, sanitizePhoneInput } from '../lib/api';
 import { usePageMeta } from '../lib/usePageMeta';
 import DEFAULT_EVENTS from '../../public/data/events.json';
 
@@ -164,8 +164,12 @@ export default function EventsPage() {
               <span className="font-semibold">Phone Number *</span>
               <input
                 required
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => setForm({ ...form, phone: sanitizePhoneInput(e.target.value) })}
                 placeholder="10-digit mobile number"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />

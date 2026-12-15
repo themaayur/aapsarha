@@ -3,7 +3,7 @@ import LoginTermsCheckbox from '../components/LoginTermsCheckbox';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Banknote, UserCheck, X, Gift, MessageCircle, Truck } from 'lucide-react';
-import { api, assetUrl } from '../lib/api';
+import { api, assetUrl, sanitizePhoneInput } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
 import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -626,8 +626,12 @@ export default function CheckoutPage() {
                     />
                     <input
                       required
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="[0-9]{10}"
                       value={otpForm.phone}
-                      onChange={(e) => setOtpForm({ ...otpForm, phone: e.target.value })}
+                      onChange={(e) => setOtpForm({ ...otpForm, phone: sanitizePhoneInput(e.target.value) })}
                       placeholder="10-digit Mobile *"
                       className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
                     />
@@ -726,8 +730,12 @@ export default function CheckoutPage() {
               <span className="font-semibold">Mobile Number (10 digits) *</span>
               <input
                 required
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) => setForm({ ...form, phone: sanitizePhoneInput(e.target.value) })}
                 placeholder="10-digit mobile number"
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
               />
@@ -804,8 +812,12 @@ export default function CheckoutPage() {
                     <span className="font-semibold">Mobile Number (10 digits) *</span>
                     <input
                       required
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="[0-9]{10}"
                       value={shippingForm.phone}
-                      onChange={(e) => setShippingForm({ ...shippingForm, phone: e.target.value })}
+                      onChange={(e) => setShippingForm({ ...shippingForm, phone: sanitizePhoneInput(e.target.value) })}
                       placeholder="10-digit mobile number"
                       className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded focus:outline-none focus:border-[#111111]"
                     />

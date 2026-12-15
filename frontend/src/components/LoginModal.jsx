@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
-import { api } from '../lib/api';
+import { api, sanitizePhoneInput } from '../lib/api';
 import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import LoginTermsCheckbox from './LoginTermsCheckbox';
 
@@ -199,8 +199,12 @@ export default function LoginModal() {
                 <span className="font-semibold">Mobile Number (10 digits) *</span>
                 <input
                   required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => setForm({ ...form, phone: sanitizePhoneInput(e.target.value) })}
                   placeholder="10-digit mobile number"
                   className="w-full px-3 py-2.5 bg-white border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
                 />

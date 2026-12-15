@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { User, Package, LogOut, CheckCircle2, Heart, Trash2, RefreshCw, Truck, CreditCard } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
-import { api, assetUrl } from '../lib/api';
+import { api, assetUrl, sanitizePhoneInput } from '../lib/api';
 import { usePageMeta } from '../lib/usePageMeta';
 import SmartImage from '../components/SmartImage';
 import LoginTermsCheckbox from '../components/LoginTermsCheckbox';
@@ -304,8 +304,12 @@ export default function AccountPage() {
                 <span className="font-semibold">Mobile Number (10 digits) *</span>
                 <input
                   required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   value={loginForm.phone}
-                  onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
+                  onChange={(e) => setLoginForm({ ...loginForm, phone: sanitizePhoneInput(e.target.value) })}
                   placeholder="10-digit mobile number"
                   className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
                 />
@@ -695,8 +699,12 @@ export default function AccountPage() {
               <span className="font-semibold">Mobile Number</span>
               <input
                 required
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
                 value={profileForm.phone}
-                onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                onChange={(e) => setProfileForm({ ...profileForm, phone: sanitizePhoneInput(e.target.value) })}
                 className="w-full px-3 py-2.5 border border-[#E8E3D8] rounded-lg focus:outline-none focus:border-[#111111]"
               />
             </label>

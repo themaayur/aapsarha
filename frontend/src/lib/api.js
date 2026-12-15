@@ -2,6 +2,13 @@ const PROD_API_FALLBACK = 'https://api.aapsarha.com/wp-json/aapsarha/v1';
 const rawApiBase = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? PROD_API_FALLBACK : 'http://localhost:5000/api');
 const isLocalTarget = /^https?:\/\/(localhost|127\.0\.0\.1|[^/]+\.local)(:|\/|$)/i.test(rawApiBase);
 const API_BASE = import.meta.env.PROD && isLocalTarget ? PROD_API_FALLBACK : rawApiBase;
+
+export function sanitizePhoneInput(value) {
+  const digits = String(value || '').replace(/\D+/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) return digits.slice(2, 12);
+  if (digits.length > 10 && digits.startsWith('0')) return digits.slice(1, 11);
+  return digits.slice(0, 10);
+}
 const STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true';
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
