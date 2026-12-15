@@ -1778,15 +1778,46 @@ function aapsarha_rest_get_instagram() {
         return rest_ensure_response($cached);
     }
 
-    $res = wp_remote_get(
-        'https://graph.instagram.com/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=6&access_token=' . rawurlencode($token),
-        ['timeout' => 8]
-    );
     $items = [];
-    if (!is_wp_error($res) && wp_remote_retrieve_response_code($res) === 200) {
-        $json = json_decode(wp_remote_retrieve_body($res), true);
-        if (!empty($json['data']) && is_array($json['data'])) {
-            $items = $json['data'];
+    if (stripos($token, 'EAA') === 0) {
+        $ig_user_id = trim((string) get_option('aapsarha_instagram_user_id', ''));
+        if ($ig_user_id === '') {
+            $acct_res = wp_remote_get(
+                'https://graph.facebook.com/v21.0/me/accounts?fields=instagram_business_account&access_token=' . rawurlencode($token),
+                ['timeout' => 8]
+            );
+            if (!is_wp_error($acct_res) && wp_remote_retrieve_response_code($acct_res) === 200) {
+                $acct_json = json_decode(wp_remote_retrieve_body($acct_res), true);
+                foreach ((array) ($acct_json['data'] ?? []) as $page) {
+                    if (!empty($page['instagram_business_account']['id'])) {
+                        $ig_user_id = (string) $page['instagram_business_account']['id'];
+                        break;
+                    }
+                }
+            }
+        }
+        if ($ig_user_id !== '') {
+            $res = wp_remote_get(
+                'https://graph.facebook.com/v21.0/' . rawurlencode($ig_user_id) . '/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=6&access_token=' . rawurlencode($token),
+                ['timeout' => 8]
+            );
+            if (!is_wp_error($res) && wp_remote_retrieve_response_code($res) === 200) {
+                $json = json_decode(wp_remote_retrieve_body($res), true);
+                if (!empty($json['data']) && is_array($json['data'])) {
+                    $items = $json['data'];
+                }
+            }
+        }
+    } else {
+        $res = wp_remote_get(
+            'https://graph.instagram.com/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=6&access_token=' . rawurlencode($token),
+            ['timeout' => 8]
+        );
+        if (!is_wp_error($res) && wp_remote_retrieve_response_code($res) === 200) {
+            $json = json_decode(wp_remote_retrieve_body($res), true);
+            if (!empty($json['data']) && is_array($json['data'])) {
+                $items = $json['data'];
+            }
         }
     }
 
@@ -1796,7 +1827,7 @@ function aapsarha_rest_get_instagram() {
         'reelsUrl'   => $reels_url,
         'items'      => $items,
     ];
-    set_transient('aapsarha_ig_feed_cache', $payload, 15 * MINUTE_IN_SECONDS);
+    set_transient('aapsarha_ig_feed_cache', $payload, !empty($items) ? 15 * MINUTE_IN_SECONDS : 60);
     return rest_ensure_response($payload);
 }
 
