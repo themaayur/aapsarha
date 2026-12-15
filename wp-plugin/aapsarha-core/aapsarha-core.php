@@ -1937,7 +1937,16 @@ function aapsarha_compute_cart($items, $coupon_code = '', $phone = '') {
 
     $coupon_result = $coupon_code ? aapsarha_validate_coupon($coupon_code, $subtotal, $phone) : null;
     $discount = (!empty($coupon_result['valid'])) ? (float) $coupon_result['discount'] : 0;
-    $free_unlocked = $subtotal >= AAPSARHA_FREE_SHIPPING_THRESHOLD;
+    $is_test_item_only = !empty($resolved);
+    foreach ($resolved as $r_item) {
+        $r_slug = (string) ($r_item['slug'] ?? '');
+        $r_sku = (string) ($r_item['sku'] ?? '');
+        if ($r_slug !== 'test-payment-1rs' && $r_sku !== 'TEST-1RS') {
+            $is_test_item_only = false;
+            break;
+        }
+    }
+    $free_unlocked = ($subtotal >= AAPSARHA_FREE_SHIPPING_THRESHOLD) || $is_test_item_only;
     $shipping = $free_unlocked ? 0 : AAPSARHA_FLAT_SHIPPING_FEE;
     $total = max(0, $subtotal - $discount) + $shipping;
 

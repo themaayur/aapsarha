@@ -21,7 +21,10 @@ export const FLAT_SHIPPING_FEE = 89;
 export function computeTotals(items, discount = 0) {
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const freeShippingUnlocked = subtotal >= FREE_SHIPPING_THRESHOLD;
+  const isTestItemOnly =
+    items.length > 0 &&
+    items.every((item) => item?.slug === 'test-payment-1rs' || item?.sku === 'TEST-1RS');
+  const freeShippingUnlocked = subtotal >= FREE_SHIPPING_THRESHOLD || isTestItemOnly;
   const shipping = items.length === 0 ? 0 : freeShippingUnlocked ? 0 : FLAT_SHIPPING_FEE;
   const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progressPercent = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
