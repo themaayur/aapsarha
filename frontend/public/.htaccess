@@ -26,6 +26,9 @@
   RewriteRule ^wp-content/ - [L]
   RewriteRule ^wp-includes/ - [L]
 
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule ^ - [L]
+
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /index.html [L]

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /checkout
+Disallow: /account
+Disallow: /track-order
+Disallow: /reels-preview
+
+Sitemap: https://aapsarha.com/sitemap.xml

@@ -229,7 +229,12 @@ function wp_nonce_field($action = -1, $name = '_wpnonce', $referer = true, $disp
     if ($display) echo $html;
     return $html;
 }
-function current_user_can($cap) { return true; }
+function current_user_can($cap) {
+    if ($cap === 'list_users') {
+        return !empty($GLOBALS['__is_logged_in']);
+    }
+    return true;
+}
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_url($url) { return htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8'); }
@@ -240,6 +245,19 @@ function wp_remote_post($url, $args = []) {
         return call_user_func($GLOBALS['__mock_remote_post'], $url, $args);
     }
     return ['response' => ['code' => 200], 'body' => json_encode(['id' => 'order_rzp_mock_123'])];
+}
+$GLOBALS['__mock_remote_get'] = null;
+function wp_remote_get($url, $args = []) {
+    if (is_callable($GLOBALS['__mock_remote_get'])) {
+        return call_user_func($GLOBALS['__mock_remote_get'], $url, $args);
+    }
+    return ['response' => ['code' => 200], 'body' => json_encode([
+        'id'       => 'pay_mock_999',
+        'order_id' => 'order_rzp_mock_123',
+        'amount'   => 49900,
+        'currency' => 'INR',
+        'status'   => 'captured',
+    ])];
 }
 function wp_remote_retrieve_response_code($res) { return $res['response']['code'] ?? 200; }
 function wp_remote_retrieve_body($res) { return $res['body'] ?? ''; }
@@ -286,12 +304,18 @@ assert_true($single->data['product']['sku'] === 'N003', 'single product by slug'
 $missing = aapsarha_rest_get_product_by_slug(new WP_REST_Request(['slug' => 'does-not-exist']));
 assert_true(is_wp_error($missing), 'missing product returns WP_Error');
 
-// 4. Cart summary shipping & phone-restricted coupon
-$cart_unauth = aapsarha_rest_cart_summary(new WP_REST_Request([], ['items' => [['id' => 6322, 'quantity' => 1]], 'couponCode' => 'SPECIAL50', 'phone' => '9999999999']));
-assert_true($cart_unauth->data['shipping'] === 89 && $cart_unauth->data['couponResult']['valid'] === false, 'blocks SPECIAL50 for unapproved phone');
+// 4. Cart summary shipping & phone-restricted coupon (requires verified token, ignores spoofed body phone)
+$cart_unauth = aapsarha_rest_cart_summary(new WP_REST_Request([], ['items' => [['id' => 6322, 'quantity' => 1]], 'couponCode' => 'SPECIAL50', 'phone' => '9876543210']));
+assert_true(
+    $cart_unauth->data['shipping'] === 89
+    && $cart_unauth->data['couponResult']['valid'] === false
+    && $cart_unauth->data['couponResult']['message'] === 'Sign in with your verified phone number to use this coupon.',
+    'blocks SPECIAL50 when unauthenticated even if approved phone is passed in body'
+);
 
-$cart_auth = aapsarha_rest_cart_summary(new WP_REST_Request([], ['items' => [['id' => 6322, 'quantity' => 1]], 'couponCode' => 'SPECIAL50', 'phone' => '9876543210']));
-assert_true($cart_auth->data['discount'] === 50.0 && $cart_auth->data['total'] === 538.0, 'applies SPECIAL50 for approved phone');
+$approved_token = aapsarha_issue_customer_token('9876543210');
+$cart_auth = aapsarha_rest_cart_summary(new WP_REST_Request([], ['items' => [['id' => 6322, 'quantity' => 1]], 'couponCode' => 'SPECIAL50'], '', ['Authorization' => 'Bearer ' . $approved_token]));
+assert_true($cart_auth->data['discount'] === 50.0 && $cart_auth->data['total'] === 538.0, 'applies SPECIAL50 for verified token phone');
 
 $cart_free = aapsarha_rest_cart_summary(new WP_REST_Request([], ['items' => [['id' => 6322, 'quantity' => 2]]]));
 assert_true($cart_free->data['shipping'] === 0 && $cart_free->data['freeShippingUnlocked'] === true, 'unlocks free shipping at 649+');
@@ -1148,5 +1172,192 @@ assert_true(strpos($t10_restock[2], 'Shop Now') !== false, 'Restock email shows 
 assert_true(strpos($t11_new_order_html, 'Admin Notification') !== false && strpos($t11_new_order_html, 'New order received') !== false && strpos($t11_new_order_html, 'View Order in Admin') !== false && strpos($t11_new_order_html, 'Happy Birthday!') !== false, 'Admin New Order email matches 1:1 preview');
 assert_true(strpos($t12_event[2], 'New event invitation') !== false && strpos($t12_event[2], 'Reply to Organizer') !== false, 'Event inquiry email matches 1:1 preview');
 assert_true(strpos($t1_otp[2], 'Tap and hold the code above to select and copy.') !== false, 'OTP email matches 1:1 preview copy');
+
+// 22. Phase A Security & Payment Integrity Tests
+// 22a. verify_payment rejects empty Razorpay credentials (503)
+$saved_key_id = $GLOBALS['__options']['aapsarha_razorpay_key_id'] ?? '';
+$saved_key_secret = $GLOBALS['__options']['aapsarha_razorpay_key_secret'] ?? '';
+$GLOBALS['__options']['aapsarha_razorpay_key_id'] = '';
+$GLOBALS['__options']['aapsarha_razorpay_key_secret'] = '';
+$empty_creds_res = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9101,
+    'razorpayOrderId'   => 'order_rzp_mock_123',
+    'razorpayPaymentId' => 'pay_mock_999',
+    'razorpaySignature' => 'sig',
+]));
+assert_true(is_wp_error($empty_creds_res) && ($empty_creds_res->data['status'] ?? 0) === 503, 'verify_payment rejects empty Razorpay credentials with 503');
+$GLOBALS['__options']['aapsarha_razorpay_key_id'] = $saved_key_id;
+$GLOBALS['__options']['aapsarha_razorpay_key_secret'] = $saved_key_secret;
+
+// 22b. verify_payment requires non-empty _aapsarha_razorpay_order_id and exact match
+$no_rzp_order = new MockOrder();
+$no_rzp_order->id = 9301;
+$no_rzp_order->payment_method = 'razorpay';
+$GLOBALS['__mock_orders'][9301] = $no_rzp_order;
+$missing_meta_sig = hash_hmac('sha256', 'order_any|pay_any', $saved_key_secret);
+$missing_meta_res = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9301,
+    'razorpayOrderId'   => 'order_any',
+    'razorpayPaymentId' => 'pay_any',
+    'razorpaySignature' => $missing_meta_sig,
+]));
+assert_true(is_wp_error($missing_meta_res) && $missing_meta_res->code === 'order_mismatch', 'verify_payment rejects order missing _aapsarha_razorpay_order_id');
+
+// 22c. verify_payment idempotent replay & 409 conflict
+$replay_res = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9101,
+    'razorpayOrderId'   => 'order_rzp_mock_123',
+    'razorpayPaymentId' => 'pay_mock_999',
+    'razorpaySignature' => hash_hmac('sha256', 'order_rzp_mock_123|pay_mock_999', $saved_key_secret),
+]));
+assert_true(!is_wp_error($replay_res) && $replay_res->data['paid'] === true, 'verify_payment idempotently returns paid=true for same payment ID');
+
+$conflict_res = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9101,
+    'razorpayOrderId'   => 'order_rzp_mock_123',
+    'razorpayPaymentId' => 'pay_different_888',
+    'razorpaySignature' => hash_hmac('sha256', 'order_rzp_mock_123|pay_different_888', $saved_key_secret),
+]));
+assert_true(is_wp_error($conflict_res) && ($conflict_res->data['status'] ?? 0) === 409, 'verify_payment rejects different payment ID with 409');
+
+// 22d. verify_payment rejects non-payable COD order (dispatched)
+$disp_verify_order = new MockOrder();
+$disp_verify_order->id = 9302;
+$disp_verify_order->status = 'dispatched';
+$disp_verify_order->payment_method = 'cod';
+$disp_verify_order->meta['_aapsarha_razorpay_order_id'] = 'order_rzp_disp';
+$GLOBALS['__mock_orders'][9302] = $disp_verify_order;
+$disp_verify_res = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9302,
+    'razorpayOrderId'   => 'order_rzp_disp',
+    'razorpayPaymentId' => 'pay_disp_1',
+    'razorpaySignature' => hash_hmac('sha256', 'order_rzp_disp|pay_disp_1', $saved_key_secret),
+]));
+assert_true(is_wp_error($disp_verify_res) && $disp_verify_res->code === 'order_not_payable', 'verify_payment rejects dispatched COD order');
+
+// 22e. verify_payment wp_remote_get checks amount, currency, and order_id (fail closed)
+$rzp_check_order = new MockOrder();
+$rzp_check_order->id = 9303;
+$rzp_check_order->payment_method = 'razorpay';
+$rzp_check_order->add_product($GLOBALS['__products'][6322], 1);
+$rzp_check_order->meta['_aapsarha_razorpay_order_id'] = 'order_rzp_9303';
+$GLOBALS['__mock_orders'][9303] = $rzp_check_order;
+$sig_9303 = hash_hmac('sha256', 'order_rzp_9303|pay_9303', $saved_key_secret);
+
+$GLOBALS['__mock_remote_get'] = function () {
+    return ['response' => ['code' => 200], 'body' => json_encode(['id' => 'pay_9303', 'order_id' => 'order_rzp_9303', 'amount' => 100, 'currency' => 'INR', 'status' => 'captured'])];
+};
+$amt_mismatch = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9303,
+    'razorpayOrderId'   => 'order_rzp_9303',
+    'razorpayPaymentId' => 'pay_9303',
+    'razorpaySignature' => $sig_9303,
+]));
+assert_true(is_wp_error($amt_mismatch) && $amt_mismatch->code === 'amount_mismatch', 'verify_payment fails closed on Razorpay amount mismatch');
+
+$GLOBALS['__mock_remote_get'] = function () {
+    return ['response' => ['code' => 200], 'body' => json_encode(['id' => 'pay_9303', 'order_id' => 'order_rzp_9303', 'amount' => 49900, 'currency' => 'USD', 'status' => 'captured'])];
+};
+$curr_mismatch = aapsarha_rest_verify_payment(new WP_REST_Request([], [
+    'wcOrderId'         => 9303,
+    'razorpayOrderId'   => 'order_rzp_9303',
+    'razorpayPaymentId' => 'pay_9303',
+    'razorpaySignature' => $sig_9303,
+]));
+assert_true(is_wp_error($curr_mismatch) && $curr_mismatch->code === 'currency_mismatch', 'verify_payment fails closed on Razorpay currency mismatch');
+$GLOBALS['__mock_remote_get'] = null;
+
+// 22f. pay_cod_order_online rejects 403 when order billing phone is empty
+$empty_phone_order = new class extends MockOrder {
+    public function get_billing_phone() { return ''; }
+};
+$empty_phone_order->id = 9304;
+$empty_phone_order->payment_method = 'cod';
+$GLOBALS['__mock_orders'][9304] = $empty_phone_order;
+$empty_phone_res = aapsarha_rest_pay_cod_order_online(new WP_REST_Request(['order_id' => '9304'], [], '', $auth_headers));
+assert_true(is_wp_error($empty_phone_res) && ($empty_phone_res->data['status'] ?? 0) === 403 && $empty_phone_res->code === 'forbidden', 'pay-online rejects 403 when order phone is empty');
+
+// 22g. Checkout rejects SPECIAL50 without verified token, accepts with verified token
+$unauth_coupon_checkout = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer'      => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'pincode' => '411045'],
+    'items'         => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+    'couponCode'    => 'SPECIAL50',
+]));
+assert_true(is_wp_error($unauth_coupon_checkout) && $unauth_coupon_checkout->code === 'invalid_coupon', 'checkout blocks SPECIAL50 when unauthenticated');
+
+$auth_coupon_checkout = aapsarha_rest_checkout_order(new WP_REST_Request([], [
+    'customer'      => ['fullName' => 'Aditi Kulkarni', 'phone' => '9876543210', 'address' => 'Baner Road', 'pincode' => '411045'],
+    'items'         => [['id' => 6322, 'quantity' => 1]],
+    'paymentMethod' => 'cod',
+    'couponCode'    => 'SPECIAL50',
+], '', ['Authorization' => 'Bearer ' . $approved_token]));
+assert_true(!is_wp_error($auth_coupon_checkout) && $auth_coupon_checkout->status === 201, 'checkout allows SPECIAL50 with verified token');
+
+// 22h. Razorpay webhook converts COD-to-prepaid order and checks amount/currency
+$wh_cod_order = new MockOrder();
+$wh_cod_order->id = 9305;
+$wh_cod_order->payment_method = 'cod';
+$wh_cod_order->add_product($GLOBALS['__products'][6322], 1);
+$wh_cod_order->meta['_aapsarha_razorpay_order_id'] = 'order_wh_9305';
+$GLOBALS['__mock_wc_orders'] = [$wh_cod_order];
+$wh_payload = json_encode([
+    'event'   => 'payment.captured',
+    'payload' => [
+        'payment' => [
+            'entity' => [
+                'id'       => 'pay_wh_9305',
+                'order_id' => 'order_wh_9305',
+                'amount'   => 49900,
+                'currency' => 'INR',
+            ],
+        ],
+    ],
+]);
+$wh_sig = hash_hmac('sha256', $wh_payload, 'whsec_test');
+$wh_res = aapsarha_rest_razorpay_webhook(new WP_REST_Request([], [], $wh_payload, ['x-razorpay-signature' => $wh_sig]));
+assert_true(
+    !is_wp_error($wh_res)
+    && $wh_res->data['ok'] === true
+    && $wh_cod_order->payment_method === 'razorpay'
+    && $wh_cod_order->payment_method_title === 'UPI/Card/NetBanking - Razorpay'
+    && $wh_cod_order->get_meta('_aapsarha_razorpay_payment_id') === 'pay_wh_9305'
+    && $wh_cod_order->is_paid() === true,
+    'webhook converts COD-to-prepaid order and marks paid'
+);
+
+// 22i. OTP per-phone rate limit, expired sentAt check, and token <= time() check
+$GLOBALS['__transients'] = [];
+for ($i = 0; $i < 5; $i++) {
+    aapsarha_check_rate_limit('otp_send_phone_9111111111', 5, 600);
+}
+$otp_phone_rl = aapsarha_rest_customer_otp_send(new WP_REST_Request([], [
+    'phone' => '9111111111',
+    'email' => 'rate@example.com',
+]));
+assert_true(is_wp_error($otp_phone_rl) && $otp_phone_rl->code === 'rate_limited', 'OTP send enforces per-phone rate limit');
+
+$exp_otp_key = 'aapsarha_otp_' . md5('9222222222|exp@example.com');
+$GLOBALS['__transients'][$exp_otp_key] = [
+    'hash'     => hash_hmac('sha256', '654321|9222222222|exp@example.com', aapsarha_get_auth_secret()),
+    'attempts' => 0,
+    'sentAt'   => time() - 601,
+];
+$exp_otp_res = aapsarha_rest_customer_otp_verify(new WP_REST_Request([], [
+    'phone' => '9222222222',
+    'email' => 'exp@example.com',
+    'otp'   => '654321',
+]));
+assert_true(is_wp_error($exp_otp_res) && $exp_otp_res->code === 'otp_expired', 'OTP verify rejects expired OTP (> 600s)');
+
+$expired_now_token = aapsarha_issue_customer_token('9876543210', 0);
+assert_true(aapsarha_verify_customer_token($expired_now_token) === null, 'verify_customer_token rejects token with exp <= time()');
+
+// 22j. Order enumeration returns 403 for unauthenticated non-existent order ID
+$enum_order = aapsarha_rest_get_order(new WP_REST_Request(['order_id' => '999999']));
+assert_true(is_wp_error($enum_order) && ($enum_order->data['status'] ?? 0) === 403 && $enum_order->code === 'forbidden', 'get_order returns 403 for unauthenticated non-existent order ID');
+
+// 22k. xmlrpc_enabled filter is registered
+assert_true(!empty($GLOBALS['__filters']['xmlrpc_enabled']), 'registers xmlrpc_enabled filter');
 
 echo "ALL PHP PLUGIN TESTS PASSED\n";

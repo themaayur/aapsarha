@@ -25,12 +25,9 @@ function aapsarha_send_cors_headers() {
         header('Access-Control-Allow-Origin: *');
     } else {
         $allowed = array_filter(array_map('trim', explode(',', $configured)));
+        header('Vary: Origin');
         if ($req_origin && in_array($req_origin, $allowed, true)) {
             header('Access-Control-Allow-Origin: ' . $req_origin);
-            header('Vary: Origin');
-        } elseif (!empty($allowed)) {
-            header('Access-Control-Allow-Origin: ' . $allowed[0]);
-            header('Vary: Origin');
         }
     }
 
@@ -73,11 +70,13 @@ add_action('init', function () {
     }
 }, 1);
 
+add_filter('xmlrpc_enabled', '__return_false');
+
 /**
- * Block WP REST user enumeration (/wp/v2/users) for unauthenticated requests.
+ * Block WP REST user enumeration (/wp/v2/users) for callers without list_users capability.
  */
 add_filter('rest_endpoints', function ($endpoints) {
-    if (!function_exists('is_user_logged_in') || !is_user_logged_in()) {
+    if (!function_exists('current_user_can') || !current_user_can('list_users')) {
         unset($endpoints['/wp/v2/users']);
         unset($endpoints['/wp/v2/users/(?P<id>[\d]+)']);
     }
@@ -140,6 +139,9 @@ function aapsarha_get_auth_secret() {
     if (defined('AAPSARHA_AUTH_SECRET') && AAPSARHA_AUTH_SECRET) {
         return (string) AAPSARHA_AUTH_SECRET;
     }
+    if (defined('AAPSARHA_TOKEN_SECRET') && AAPSARHA_TOKEN_SECRET) {
+        return (string) AAPSARHA_TOKEN_SECRET;
+    }
     $saved = function_exists('get_option') ? (string) get_option('aapsarha_auth_secret', '') : '';
     if ($saved !== '') {
         return $saved;
@@ -172,7 +174,7 @@ function aapsarha_verify_customer_token($token) {
         return null;
     }
     $decoded = json_decode((string) base64_decode($payload_b64, true), true);
-    if (!is_array($decoded) || empty($decoded['phone']) || (int) ($decoded['exp'] ?? 0) < time()) {
+    if (!is_array($decoded) || empty($decoded['phone']) || (int) ($decoded['exp'] ?? 0) <= time()) {
         return null;
     }
     return $decoded;
@@ -505,9 +507,11 @@ function aapsarha_wc_email_brand_replace($text) {
 }
 
 function aapsarha_storefront_base_url() {
+    $const_origin = defined('AAPSARHA_FRONTEND_ORIGIN') ? trim((string) AAPSARHA_FRONTEND_ORIGIN) : '';
     $opt = function_exists('get_option') ? trim((string) get_option('aapsarha_frontend_origin', '')) : '';
-    if ($opt && $opt !== '*' && preg_match('#^https?://#i', $opt)) {
-        $parts = array_filter(array_map('trim', explode(',', $opt)));
+    $raw = $const_origin ?: $opt;
+    if ($raw && $raw !== '*' && preg_match('#^https?://#i', $raw)) {
+        $parts = array_filter(array_map('trim', explode(',', $raw)));
         if (!empty($parts)) {
             return rtrim($parts[0], '/');
         }
@@ -1853,7 +1857,10 @@ function aapsarha_validate_coupon($code, $subtotal, $phone = '') {
             return strlen($d) >= 10 ? substr($d, -10) : $d;
         }, explode(',', $allowed_raw)));
         $clean_phone = substr(preg_replace('/\D+/', '', (string) $phone), -10);
-        if (!$clean_phone || !in_array($clean_phone, $allowed, true)) {
+        if (!$clean_phone) {
+            return ['valid' => false, 'discount' => 0, 'message' => 'Sign in with your verified phone number to use this coupon.'];
+        }
+        if (!in_array($clean_phone, $allowed, true)) {
             return ['valid' => false, 'discount' => 0, 'message' => 'Sorry, this coupon is not valid for your phone number.'];
         }
     }
@@ -1995,8 +2002,14 @@ function aapsarha_compute_cart($items, $coupon_code = '', $phone = '') {
 }
 
 function aapsarha_rest_cart_summary(WP_REST_Request $request) {
+    $rl = aapsarha_check_rate_limit('cart_summary', 40, 60);
+    if (is_wp_error($rl)) {
+        return $rl;
+    }
     $body = $request->get_json_params() ?: [];
-    $summary = aapsarha_compute_cart($body['items'] ?? [], $body['couponCode'] ?? '', $body['phone'] ?? '');
+    $claims = aapsarha_verify_customer_token(aapsarha_extract_bearer_token($request));
+    $verified_phone = is_array($claims) && !empty($claims['phone']) ? (string) $claims['phone'] : '';
+    $summary = aapsarha_compute_cart($body['items'] ?? [], $body['couponCode'] ?? '', $verified_phone);
     if (is_wp_error($summary)) {
         return $summary;
     }
@@ -2098,7 +2111,9 @@ function aapsarha_rest_checkout_order(WP_REST_Request $request) {
         );
     }
 
-    $summary = aapsarha_compute_cart($items, $coupon_code, $phone);
+    $claims = aapsarha_verify_customer_token(aapsarha_extract_bearer_token($request));
+    $verified_phone = is_array($claims) && !empty($claims['phone']) ? (string) $claims['phone'] : '';
+    $summary = aapsarha_compute_cart($items, $coupon_code, $verified_phone);
     if (is_wp_error($summary)) {
         return $summary;
     }
@@ -2247,7 +2262,15 @@ function aapsarha_rest_get_order(WP_REST_Request $request) {
     $id_param = sanitize_text_field((string) $request->get_param('order_id'));
     $numeric = (int) preg_replace('/\D+/', '', $id_param);
     $order = $numeric ? wc_get_order($numeric) : null;
+    $claims = aapsarha_verify_customer_token(aapsarha_extract_bearer_token($request));
     if (!$order) {
+        if (!$claims) {
+            return new WP_Error(
+                'forbidden',
+                'Order verification required. Provide your Order Key or sign in with the phone number used on this order.',
+                ['status' => 403]
+            );
+        }
         return new WP_Error('not_found', 'Order not found.', ['status' => 404]);
     }
 
@@ -2255,7 +2278,6 @@ function aapsarha_rest_get_order(WP_REST_Request $request) {
     $expected_key = method_exists($order, 'get_order_key') ? (string) $order->get_order_key() : '';
     $key_valid = $provided_key !== '' && $expected_key !== '' && hash_equals($expected_key, $provided_key);
 
-    $claims = aapsarha_verify_customer_token(aapsarha_extract_bearer_token($request));
     $order_phone = method_exists($order, 'get_billing_phone')
         ? substr(preg_replace('/\D+/', '', (string) $order->get_billing_phone()), -10)
         : '';
@@ -2370,6 +2392,9 @@ function aapsarha_rest_pay_cod_order_online(WP_REST_Request $request) {
     $order_phone = method_exists($order, 'get_billing_phone')
         ? substr(preg_replace('/\D+/', '', (string) $order->get_billing_phone()), -10)
         : '';
+    if ($order_phone === '') {
+        return new WP_Error('forbidden', 'Order phone verification is not available for this order.', ['status' => 403]);
+    }
     $auth = aapsarha_require_customer_auth($request, $order_phone);
     if (is_wp_error($auth)) {
         return $auth;
@@ -2455,8 +2480,12 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
     }
 
     $creds = aapsarha_get_razorpay_credentials();
-    $expected_order_id = (string) $order->get_meta('_aapsarha_razorpay_order_id');
-    if ($expected_order_id && !hash_equals($expected_order_id, $rzp_order_id)) {
+    if (!$creds['key_id'] || !$creds['key_secret']) {
+        return new WP_Error('razorpay_not_configured', 'Razorpay is not configured.', ['status' => 503]);
+    }
+
+    $expected_order_id = trim((string) $order->get_meta('_aapsarha_razorpay_order_id'));
+    if ($expected_order_id === '' || !hash_equals($expected_order_id, $rzp_order_id)) {
         return new WP_Error('order_mismatch', 'Razorpay order ID mismatch.', ['status' => 400]);
     }
 
@@ -2466,7 +2495,63 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
         return new WP_Error('invalid_signature', 'Payment signature verification failed.', ['status' => 400]);
     }
 
+    $existing_payment_id = trim((string) $order->get_meta('_aapsarha_razorpay_payment_id'));
+    if ($existing_payment_id !== '') {
+        if (hash_equals($existing_payment_id, $rzp_payment_id)) {
+            return rest_ensure_response([
+                'verified'  => true,
+                'paid'      => true,
+                'orderId'   => (string) $order->get_order_number(),
+                'wcOrderId' => $order->get_id(),
+                'status'    => $order->get_status(),
+                'paymentId' => $rzp_payment_id,
+            ]);
+        }
+        return new WP_Error('payment_conflict', 'Order is already paid with a different payment ID.', ['status' => 409]);
+    }
+
     $was_cod = ($order->get_payment_method() === 'cod');
+    if ($was_cod && !aapsarha_can_pay_order_online($order)) {
+        return new WP_Error('order_not_payable', 'Online payment is not available for this order.', ['status' => 400]);
+    }
+    if (!$was_cod && $order->get_payment_method() !== 'razorpay') {
+        return new WP_Error('invalid_payment_method', 'Invalid payment method for online verification.', ['status' => 400]);
+    }
+
+    if (function_exists('wp_remote_get')) {
+        $rzp_pay_res = wp_remote_get('https://api.razorpay.com/v1/payments/' . rawurlencode($rzp_payment_id), [
+            'timeout' => 15,
+            'headers' => [
+                'Authorization' => 'Basic ' . base64_encode($creds['key_id'] . ':' . $creds['key_secret']),
+            ],
+        ]);
+        if (is_wp_error($rzp_pay_res)) {
+            return new WP_Error('razorpay_error', 'Could not verify payment with Razorpay.', ['status' => 502]);
+        }
+        $rzp_code = wp_remote_retrieve_response_code($rzp_pay_res);
+        $rzp_pay = json_decode(wp_remote_retrieve_body($rzp_pay_res), true);
+        if ($rzp_code < 200 || $rzp_code >= 300 || !is_array($rzp_pay)) {
+            return new WP_Error('razorpay_verification_failed', 'Unable to verify payment with Razorpay.', ['status' => 400]);
+        }
+        $expected_paise = (int) round(((float) $order->get_total()) * 100);
+        $paid_amount = (int) ($rzp_pay['amount'] ?? 0);
+        $paid_currency = strtoupper((string) ($rzp_pay['currency'] ?? ''));
+        $paid_order_id = (string) ($rzp_pay['order_id'] ?? '');
+        $paid_status = strtolower((string) ($rzp_pay['status'] ?? ''));
+        if ($paid_order_id === '' || !hash_equals($expected_order_id, $paid_order_id)) {
+            return new WP_Error('order_mismatch', 'Razorpay payment order_id mismatch.', ['status' => 400]);
+        }
+        if ($paid_currency !== 'INR') {
+            return new WP_Error('currency_mismatch', 'Razorpay payment currency mismatch.', ['status' => 400]);
+        }
+        if ($paid_amount < $expected_paise) {
+            return new WP_Error('amount_mismatch', 'Razorpay payment amount mismatch.', ['status' => 400]);
+        }
+        if ($paid_status !== '' && !in_array($paid_status, ['captured', 'authorized'], true)) {
+            return new WP_Error('payment_not_captured', 'Razorpay payment is not captured.', ['status' => 400]);
+        }
+    }
+
     $already_paid_online = !$was_cod && method_exists($order, 'is_paid') && $order->is_paid();
     if (!$already_paid_online) {
         if ($was_cod) {
@@ -2474,6 +2559,7 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
             $order->set_payment_method_title('Razorpay (UPI / Cards / NetBanking)');
             $order->add_order_note('Customer completed online Razorpay payment for COD order');
         }
+        $order->update_meta_data('_aapsarha_razorpay_payment_id', $rzp_payment_id);
         $order->payment_complete($rzp_payment_id);
         aapsarha_reduce_order_stock_once($order);
         $order->add_order_note('Razorpay payment verified (Payment ID: ' . $rzp_payment_id . ').');
@@ -2482,6 +2568,7 @@ function aapsarha_rest_verify_payment(WP_REST_Request $request) {
 
     return rest_ensure_response([
         'verified'  => true,
+        'paid'      => true,
         'orderId'   => (string) $order->get_order_number(),
         'wcOrderId' => $order->get_id(),
         'status'    => $order->get_status(),
@@ -2512,6 +2599,11 @@ function aapsarha_rest_customer_otp_send(WP_REST_Request $request) {
 
     if (strlen($phone) !== 10 || !$email) {
         return new WP_Error('invalid_input', 'Please enter a valid 10-digit mobile number and email address.', ['status' => 400]);
+    }
+
+    $phone_rl = aapsarha_check_rate_limit('otp_send_phone_' . $phone, 5, 600);
+    if (is_wp_error($phone_rl)) {
+        return $phone_rl;
     }
 
     // Enforce 1-to-1 phone <-> email binding for existing profiles to prevent account hijacking
@@ -2641,7 +2733,10 @@ function aapsarha_rest_customer_otp_verify(WP_REST_Request $request) {
     $record = function_exists('get_transient') ? get_transient($otp_key) : false;
 
     if (!$is_local_dummy) {
-        if (!is_array($record) || empty($record['hash'])) {
+        if (!is_array($record) || empty($record['hash']) || (time() - (int) ($record['sentAt'] ?? 0)) > 600) {
+            if (is_array($record) && function_exists('delete_transient')) {
+                delete_transient($otp_key);
+            }
             return new WP_Error('otp_expired', 'OTP expired or not requested. Please request a new code.', ['status' => 400]);
         }
 
@@ -2656,7 +2751,8 @@ function aapsarha_rest_customer_otp_verify(WP_REST_Request $request) {
         if (!hash_equals($record['hash'], $expected_hash)) {
             $record['attempts'] = (int) ($record['attempts'] ?? 0) + 1;
             if (function_exists('set_transient')) {
-                set_transient($otp_key, $record, 600);
+                $remaining_ttl = max(1, 600 - (time() - (int) ($record['sentAt'] ?? time())));
+                set_transient($otp_key, $record, $remaining_ttl);
             }
             $left = max(0, 5 - $record['attempts']);
             return new WP_Error('invalid_otp', "Invalid OTP code. {$left} attempt(s) remaining.", ['status' => 401]);
@@ -2940,7 +3036,21 @@ function aapsarha_rest_razorpay_webhook(WP_REST_Request $request) {
     ]);
     if (!empty($orders)) {
         $order = $orders[0];
-        if (!$order->is_paid()) {
+        if (!$order->get_meta('_aapsarha_razorpay_payment_id')) {
+            $expected_paise = (int) round(((float) $order->get_total()) * 100);
+            $paid_amount = (int) ($payment_entity['amount'] ?? 0);
+            $paid_currency = strtoupper((string) ($payment_entity['currency'] ?? 'INR'));
+            if ($paid_amount < $expected_paise || $paid_currency !== 'INR') {
+                $order->add_order_note('Razorpay webhook ignored due to amount/currency mismatch.');
+                $order->save();
+                return rest_ensure_response(['ok' => false, 'error' => 'amount_or_currency_mismatch']);
+            }
+            if ($order->get_payment_method() === 'cod') {
+                $order->set_payment_method('razorpay');
+                $order->set_payment_method_title('UPI/Card/NetBanking - Razorpay');
+                $order->add_order_note('Customer completed online Razorpay payment for COD order');
+            }
+            $order->update_meta_data('_aapsarha_razorpay_payment_id', $rzp_payment_id);
             $order->payment_complete($rzp_payment_id);
             aapsarha_reduce_order_stock_once($order);
             $order->add_order_note('Razorpay webhook captured payment (Payment ID: ' . $rzp_payment_id . ').');

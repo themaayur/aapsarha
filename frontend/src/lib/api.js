@@ -135,6 +135,26 @@ function validateStaticCoupon(code, subtotal, phone = '') {
   return { valid: false, discount: 0, message: `Coupon "${normalized}" is not valid.` };
 }
 
+function getStoredCustomerToken() {
+  try {
+    const raw = globalThis.localStorage?.getItem('aapsarha-auth-storage');
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    return String(parsed?.state?.token || parsed?.token || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function buildAuthHeaders(token = '') {
+  const resolved = String(token || getStoredCustomerToken()).trim();
+  if (!resolved) return {};
+  return {
+    Authorization: `Bearer ${resolved}`,
+    'X-Aapsarha-Token': resolved
+  };
+}
+
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
@@ -317,9 +337,14 @@ export const api = {
         message: 'Event invitation received! Our Pune team will reach out shortly.'
       })
     ),
-  getCartSummary: (payload) =>
+  getCartSummary: (payload, token = '') =>
     withStaticFallback(
-      () => request('/cart/summary', { method: 'POST', body: JSON.stringify(payload) }),
+      () =>
+        request('/cart/summary', {
+          method: 'POST',
+          headers: buildAuthHeaders(token),
+          body: JSON.stringify(payload)
+        }),
       async () => {
         const products = await loadStaticProducts();
         const map = new Map(products.map((p) => [p.id, p]));
@@ -330,9 +355,14 @@ export const api = {
         return { subtotal, discount, shipping, total: Math.max(0, subtotal - discount) + shipping, couponResult };
       }
     ),
-  checkoutOrder: (payload) =>
+  checkoutOrder: (payload, token = '') =>
     strictOnlineOrDemo(
-      () => request('/orders/checkout', { method: 'POST', body: JSON.stringify(payload) }),
+      () =>
+        request('/orders/checkout', {
+          method: 'POST',
+          headers: buildAuthHeaders(token),
+          body: JSON.stringify(payload)
+        }),
       async () => {
         const products = await loadStaticProducts();
         const map = new Map(products.map((p) => [p.id, p]));
