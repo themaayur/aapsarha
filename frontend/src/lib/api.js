@@ -150,7 +150,6 @@ function buildAuthHeaders(token = '') {
   const resolved = String(token || getStoredCustomerToken()).trim();
   if (!resolved) return {};
   return {
-    Authorization: `Bearer ${resolved}`,
     'X-Aapsarha-Token': resolved
   };
 }
